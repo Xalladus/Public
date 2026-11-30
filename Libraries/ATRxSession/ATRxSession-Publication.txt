@@ -1,0 +1,37 @@
+[b]ATR by Session Library [1CG][/b]
+
+This library shows you how big the bars usually are during a trading session. It looks only at the times you choose (like New York or London hours), measures the “true range” of every bar in that session, then finds the average for that session. It keeps the last N sessions and gives you their overall average, so you can quickly see how much the market typically moves per bar during your chosen session.
+
+Call getSessionAtr(timezone, session, sessionCount) from your script, and it will return a single number: the average per-bar volatility during the chosen session, based on the last N completed sessions. This makes it easy to plug session-specific volatility into your own indicators or strategies.
+
+[b]Integration example[/b]
+
+Replace <version> with the published library version before compiling. The config interface and the direct function are alternative entry points. Call your chosen entry point on every bar.
+
+[pine]
+//@version=6
+indicator("Session ATR Example", overlay = false)
+
+import OneCleverGuy/ATRxSession/<version> as ATRxS
+
+i_timezone = input.string("America/New_York", "Timezone", display = display.none)
+i_session = input.session("0930-1600", "Session", display = display.none)
+i_sessionCount = input.int(30, "Sessions / smoothing length", minval = 1, display = display.none)
+
+ATRxS.SessionAtrConfig atrConfig = ATRxS.SessionAtrConfig.new(
+    timezone = i_timezone,
+    session = i_session,
+    sessionCount = i_sessionCount)
+
+float sessionAtr = ATRxS.sessionAtrFromConfig(atrConfig)
+bool atrIsUsable = not na(sessionAtr) and sessionAtr > 0
+plot(atrIsUsable ? sessionAtr : na, title = "Session ATR")
+[/pine]
+
+[b]Calculation notes[/b]
+[list]
+[*]The session count sets both the number of retained snapshots and the in-session Wilder smoothing length. Smoothing continues across sessions.
+[*]Snapshots enter the average when an initialized session is followed by an out-of-session chart bar. The queue can return an average before it fills.
+[*]The library supplies chart-bar ATR while no usable session average exists, or when the requested window is no wider than one chart bar.
+[*]The supported window is a single HHMM-HHMM session. Use a valid IANA timezone and check for a positive, non-na result before using it for distances.
+[/list]

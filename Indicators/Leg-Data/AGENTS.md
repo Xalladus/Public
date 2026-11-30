@@ -21,7 +21,7 @@ provides shared enums and formatting helpers.
 |---------|-------|------|
 | `OneCleverGuy/InputLibrary/4` | `iLib` | Shared timezone and text-size enums. |
 | `OneCleverGuy/MarketStructureLibrary/30` | `MS` | Confirmed pivots, structure state, external direction, and pivot events. |
-| `OneCleverGuy/ATRxSession/4` | `ATRxS` | Session-only ATR calculation. |
+| `OneCleverGuy/ATRxSession/<version>` | `ATRxS` | Session ATR; see [Current release](../../Libraries/ATRxSession/AGENTS.md#current-release). |
 
 ---
 
@@ -200,7 +200,7 @@ internal runtime pattern is:
 ```pine
 import OneCleverGuy/InputLibrary/4 as iLib
 import OneCleverGuy/MarketStructureLibrary/30 as MS
-import OneCleverGuy/ATRxSession/4 as ATRxS
+import OneCleverGuy/ATRxSession/<version> as ATRxS
 
 var MS.Pivot[] pivots                 = array.new<MS.Pivot>()
 var MS.State msState                  = MS.State.new()
