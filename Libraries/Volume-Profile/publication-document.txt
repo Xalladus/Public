@@ -107,3 +107,47 @@ This update expands the library's row capacity, adds POC volume calculations and
 [*][b]Flexible Date Formatting[/b]: Added exported `DateFormat` enum supporting `DayMonth` (e.g. Mon Aug 31), `FullDay` (Monday), `ShortDay` (Mon), `DayMonthNum` (31/08), `MonthDayNum` (08/31), and `IsoDate` (2026-08-31).
 [*][b]Customizable Drawing Budgets[/b]: Added `maxBoxBudget` and `maxPolylineBudget` to `ProfileConfig`, allowing consumer indicators and strategies sharing chart resources to specify custom drawing limits.
 [/list]
+
+[b]Update - Host-Formatted Origin Date Text[/b]
+
+Origin labels now accept finished text from the host through setOriginDateText(). Without an override, the library continues to show the profile's origin date using EEE MMM dd and the configured profile timezone.
+
+[list]
+[*][b]Optional text injection[/b]: After update(), format state.active.startTime in your host and supply the result to setOriginDateText(). The text is cached on that profile and retained with its history.
+[*][b]Flexible formatting[/b]: Use Utilities' presets, custom patterns, ordinal dates, and uppercase output, or supply text from any other formatter. VP has no dependency on Utilities.
+[*][b]Immediate refresh[/b]: On the last bar, setOriginDateText() refreshes the active level labels already drawn by update(). Existing POC/VAH/VAL prefixes and date visibility switches remain available.
+[*][b]Integration change[/b]: Date formatting is now supplied as finished text. The former ProfileStyle.dateFormat setting is replaced by this optional host integration.
+[/list]
+
+[b]Consumer Example with Utilities[/b]
+[pine]
+//@version=6
+indicator("VP Origin Date Example", overlay = true, max_boxes_count = 500,
+    max_lines_count = 500, max_labels_count = 500, max_polylines_count = 100)
+import OneCleverGuy/UtilityLibrary1CG/<version> as UTIL
+import OneCleverGuy/VolumeProfileLibrary/<version> as VP
+
+i_format = input.enum(UTIL.DateFormat.MonthDayYearNum, "Date Format")
+i_custom = input.string("EEE do MMM", "Custom Pattern", tooltip = UTIL.DATE_PATTERN_HELP,
+    active = i_format == UTIL.DateFormat.Custom)
+i_uppercase = input.bool(false, "Uppercase")
+string pattern = i_format.toDatePattern(i_custom)
+
+var VP.ProfileState state = VP.createState()
+var VP.ProfileStyle style = VP.ProfileStyle.new()
+var VP.ProfileConfig cfg = VP.ProfileConfig.new(style = style)
+string ltf = timeframe.in_seconds() > 60 ? "1" : timeframe.period
+[highs, lows, closes, volumes] = request.security_lower_tf(
+    syminfo.tickerid, ltf, [high, low, close, volume])
+var bool hasVolume = false
+hasVolume := hasVolume or (not na(volume) and volume > 0)
+if barstate.islast and not hasVolume
+    runtime.error("This example requires volume data.")
+state := VP.update(state, cfg, not timeframe.isseconds, highs, lows, closes, volumes)
+if not na(state.active) and na(state.active.originDateText)
+    string dateText = UTIL.formatDate(state.active.startTime, pattern, cfg.timezone, i_uppercase)
+    VP.setOriginDateText(state, cfg, dateText)
+[poc, vah, val] = VP.getMostRecentLevels(state)
+bool hasLevels = not na(poc) and not na(vah) and not na(val)
+plot(hasLevels ? poc : na, "POC", display = display.data_window)
+[/pine]

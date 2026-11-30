@@ -10,9 +10,10 @@
 // Example consumer of VolumeProfileLibrary. Gathers all user inputs, resolves
 // recurring-range timezones through UtilityLibrary1CG, passes fixed picker timestamps
 // through unchanged, requests 1-minute intrabar data for volume accuracy, and
-// hands the per-bar work to VP.update(). The library owns the profile
-// drawings; this script owns inputs, the request.security_lower_tf() call,
-// the no-volume guard, the optional debug table, and chart-invisible latest
+// hands the per-bar work to VP.update(). Label dates are compiled to plain text by
+// UtilityLibrary1CG and injected into the profile library. The profile library owns
+// the profile drawings; this script owns inputs, the request.security_lower_tf()
+// call, the no-volume guard, the optional debug table, and chart-invisible latest
 // POC/value-area plots available in the Data Window and to downstream consumers.
 
 // #endregion Information
@@ -20,8 +21,8 @@
 indicator("Volume Profile Fixed/Range/Session", "VolProfile", overlay = true, max_boxes_count = 500, max_lines_count = 500,
     max_labels_count = 500, max_polylines_count = 100)
 
-import OneCleverGuy/UtilityLibrary1CG/1 as UTIL
-import OneCleverGuy/VolumeProfileLibrary/4 as VP
+import OneCleverGuy/UtilityLibrary1CG/2 as UTIL
+import OneCleverGuy/VolumeProfileLibrary/5 as VP
 
 //+-------------------------------------------------------+
 //                          INPUTS                        |
@@ -62,9 +63,12 @@ string tt_pocText         = "POC label prefix text, followed by the option to sh
 string tt_valueAreaLines  = "Value Area High and Low lines share one toggle, color, width, and style."
 string tt_valueAreaLabels = "VAH and VAL label visibility, text color, and size. Labels appear at the right end of each value-area line."
 string tt_valueAreaText   = "VAH prefix text, VAL prefix text, and the option to show the origin date, in that order."
-string tt_dateFormat      = "Date format applied to POC, VAH, and VAL origin labels."
 string tt_extendLevels    = "Extend each completed session's POC and value-area lines until the end of the following session."
                           + " The newest completed session's lines follow the latest bar until the next session begins. Recurring modes only."
+string tt_dateFormat      = "Date shown on POC, VAH, and VAL labels. Each choice shows a sample followed by its pattern."
+                          + " Select Custom Pattern to build your own."
+string tt_customPattern   = "Text box: your pattern, used with Custom Pattern. Checkbox: uppercase the date in any format.\n\n"
+                          + UTIL.DATE_PATTERN_HELP
 string tt_debug           = "Show the current session statistics, retaining the last session values between sessions."
 
 // #endregion Tooltips
@@ -166,13 +170,21 @@ i_vahPrefix           = input.string("VAH", "VAH/VAL/Date", group = iGroupAppear
 i_valPrefix           = input.string("VAL", "",             group = iGroupAppearance, inline = "VBT", display = display.none, active = a_vlb)
 i_showVaDate          = input.bool(true, "",                group = iGroupAppearance, inline = "VBT", display = display.none, active = a_vlb)
 
-bool a_lbl_date       = (a_pcl and i_showPocDate) or (a_vlb and i_showVaDate)
-i_dateFormat          = input.enum(VP.DateFormat.DayMonth, "Label Date Format", group = iGroupAppearance, tooltip = tt_dateFormat, display = display.none, active = a_lbl_date)
-
 bool a_ext            = i_showVisuals and a_rec and (i_showPoc or i_showValueAreaLines)
 i_extendLevels        = input.bool(false, "Extend Lines One Extra Session", group = iGroupAppearance, tooltip = tt_extendLevels, display = display.none, active = a_ext)
 
 // #endregion Appearance
+
+// #region Label Dates ************************************
+
+var string iGroupDates = "Label Dates"
+bool a_dat      = (a_pcl and i_showPocDate) or (a_vlb and i_showVaDate)
+i_dateFormat    = input.enum(UTIL.DateFormat.DayMonth, "Date Format", group = iGroupDates, tooltip = tt_dateFormat, display = display.none, active = a_dat)
+bool a_cdf      = a_dat and i_dateFormat == UTIL.DateFormat.Custom
+i_customPattern = input.string("EEE dd.MM", "Custom Pattern/Caps",    group = iGroupDates, inline = "DP", tooltip = tt_customPattern, display = display.none, active = a_cdf)
+i_dateUppercase = input.bool(false, "",                               group = iGroupDates, inline = "DP", display = display.none, active = a_dat)
+
+// #endregion Label Dates
 
 // #region Debug ******************************************
 
@@ -258,6 +270,7 @@ renderDebugTable(table _table, VP.ProfileState _state, VP.ProfileConfig _cfg) =>
 
 string globalTimezone = i_timezone.toTimezone()
 string anchorHHMM     = i_anchorQuarter.toHhmm()
+string datePattern    = i_dateFormat.toDatePattern(i_customPattern)
 
 int rangeStartTime = i_rangeStart
 int rangeEndTime   = i_rangeEnd
@@ -294,8 +307,7 @@ var VP.ProfileStyle profileStyle = VP.ProfileStyle.new(
     valueAreaColor               = i_valueAreaColor,                      valueAreaWidth       = i_valueAreaWidth.toLineWidth(),
     valueAreaStyle               = i_valueAreaStyle.toLineStyle(),        valueAreaTextColor   = i_valueAreaTextColor,
     valueAreaTextSize            = i_valueAreaTextSize.toTextSizeString(),vahLabelPrefix     = i_vahPrefix,
-    valLabelPrefix               = i_valPrefix,                           showValueAreaDate    = i_showVaDate,
-    dateFormat                   = i_dateFormat
+    valLabelPrefix               = i_valPrefix,                           showValueAreaDate    = i_showVaDate
 )
 
 var VP.ProfileConfig profileConfig = VP.ProfileConfig.new(
@@ -327,6 +339,17 @@ plot(mostRecentPocBuyVol, "Most Recent POC Buy Volume", display = display.data_w
 plot(mostRecentPocSellVol, "Most Recent POC Sell Volume", display = display.data_window, format = format.volume, editable = false)
 
 // #endregion Central Orchestration
+
+// #region Label Date Execution ***************************
+
+// A date is compiled only when a new profile still needs its label text.
+bool needsOriginDate = a_dat and not na(profileState.active) and na(profileState.active.originDateText)
+
+if needsOriginDate
+    string originDateText = UTIL.formatDate(profileState.active.startTime, datePattern, globalTimezone, i_dateUppercase)
+    VP.setOriginDateText(profileState, profileConfig, originDateText)
+
+// #endregion Label Date Execution
 
 // #endregion Execution
 

@@ -78,3 +78,43 @@ Import the library into a Pine v6 script and start with the helpers you need. Si
 [*]Pip sizes, quantity increments and contract values can differ between feeds and instruments. Use the appropriate values for your symbol.
 [*]Your script controls its drawings, alerts and history limits. TradingView's data and drawing limits still apply.
 [/list]
+
+[b]Update - Flexible Date Formatting[/b]
+
+Date formatting now uses a compact menu with 23 presets plus Custom Pattern. Each preset shows a sample followed by its pattern, including full US dates, dotted dates, ISO dates, weekday/month names, and ordinal dates such as Wed 25th Mar.
+
+[list]
+[*][b]Custom patterns[/b]: Select Custom Pattern and enter a pattern in one text field. DATE_PATTERN_HELP provides a ready-made tooltip with tokens and examples. Spaces and punctuation are preserved; quote literal words with single quotes.
+[*][b]Ordinals and more[/b]: Use do for 1st, 2nd, 3rd, and 25th. Patterns also support weekday/month name widths, day of year, week, quarter, and time components. Lowercase m means month unless an hour token is present, when it means minutes.
+[*][b]Uppercase[/b]: Optionally convert the whole formatted result to uppercase, for presets or custom patterns.
+[*][b]Custom names[/b]: DateNames supplies optional comma-separated weekday and month names. describeDateNameIssues reports incorrect list counts; missing or invalid lists fall back to English. Weekdays start Monday and months start January.
+[*][b]Finished text[/b]: Convert a menu choice with toDatePattern(), then call formatDate() with the timestamp, pattern, and timezone. The result can be shown in your own labels/tables or supplied to another library. A blank pattern uses EEE MMM dd.
+[/list]
+
+[b]Consumer Example[/b]
+[pine]
+//@version=6
+indicator("Utility Date Formatting", overlay = true)
+import OneCleverGuy/UtilityLibrary1CG/<version> as UTIL
+
+i_format = input.enum(UTIL.DateFormat.DayMonth, "Date Format")
+i_custom = input.string("EEE do MMM", "Custom Pattern", tooltip = UTIL.DATE_PATTERN_HELP,
+    active = i_format == UTIL.DateFormat.Custom)
+i_uppercase = input.bool(false, "Uppercase")
+
+string pattern = i_format.toDatePattern(i_custom)
+string dateText = UTIL.formatDate(time, pattern, syminfo.timezone, i_uppercase)
+var label dateLabel = na
+if barstate.islast and str.length(dateText) > 0
+    if na(dateLabel)
+        dateLabel := label.new(time, high, dateText, xloc = xloc.bar_time)
+    else
+        label.set_xy(dateLabel, time, high)
+        label.set_text(dateLabel, dateText)
+[/pine]
+
+[b]API Notes[/b]
+[list]
+[*]The dropdown titles are descriptions, so use toDatePattern() to obtain the pattern.
+[*]formatDate() accepts an optional DateNames object and an uppercase flag. The host owns input controls and chooses the timestamp and timezone; Utilities imports no consumer libraries.
+[/list]

@@ -28,6 +28,116 @@ Price utilities distinguish price distance, ticks and pips. Tick conversion foll
 
 Quantity rounding and notional conversion remain general utilities. Check point value and quantity units, and supply the broker quantity step when rounding. Default quantity steps are conveniences, not broker specifications. Account-risk sizing and trade risk/reward calculations belong in the separate risk library.
 
+## Date Formatting: Presets and Custom Patterns
+
+The selected implementation is Model A. It supersedes the earlier date-part
+builder and pattern-string handoff drafts. Utilities now returns finished date
+text through `formatDate()`. Inputs, timestamps, timezone choices, and cross-library
+handoffs remain in the host. See [Current release](AGENTS.md#current-release)
+before choosing an executable import version.
+
+### Compact inputs
+
+`DateFormat` contains 23 preset formats plus Custom Pattern. Dropdown titles show
+Wednesday, 25 March 2026 as an example followed by the pattern. Convert a selection
+with `toDatePattern()`; its title is descriptive text rather than a pattern.
+
+```pine
+i_format = input.enum(UTIL.DateFormat.DayMonth, "Date Format")
+i_custom = input.string("EEE do MMM", "Custom Pattern", tooltip = UTIL.DATE_PATTERN_HELP,
+    active = i_format == UTIL.DateFormat.Custom)
+i_caps = input.bool(false, "Uppercase")
+
+string pattern = i_format.toDatePattern(i_custom)
+string dateText = UTIL.formatDate(time, pattern, syminfo.timezone, i_caps)
+```
+
+Preset-only consumers can omit the custom field and caps toggle, restricting
+their `input.enum()` options to the desired preset members and excluding Custom.
+Use `i_format.toDatePattern()` and the default formatter arguments. A host exposing
+the Custom menu choice should also provide the custom pattern input.
+
+### Pattern semantics
+
+Utilities parses the pattern itself. `EEE do MMM`, for example, yields
+`Wed 25th Mar`; this is a Utilities extension rather than a native Pine pattern
+that should be passed directly to another library.
+
+| Tokens | Meaning |
+|---|---|
+| `E`, `EE`, `EEE`, `EEEE` | One/two-letter weekday, short weekday, full weekday. `ddd`/`dddd` are weekday aliases. |
+| `d`, `dd`, `do` | Day number, padded day number, English ordinal day. |
+| `DDD` | Day of year. |
+| `M`, `MM`, `MMM`, `MMMM`, `MMMMM` | Numeric, padded, abbreviated, full, or initial month. |
+| `yy`, `yyyy` | Two-digit or full year. Uppercase Y is also accepted. |
+| `w`, `ww`, `Q`, `QQQ` | Week number or padded week, numeric quarter or Q-prefixed quarter. |
+| `H`, `HH`, `h`, `hh`, `mm`, `ss`, `a` | 24/12-hour time, minutes, seconds, AM/PM. |
+| `z`, `Z` | Timezone formatting delegated to Pine's formatter. |
+
+Lowercase m means month unless an unquoted hour token is present, when it means
+minutes. Spaces and punctuation are preserved. Put literal words in single quotes;
+doubled quotes represent an apostrophe. An unclosed literal quote keeps the rest
+of the pattern literal. Unknown characters print as written.
+
+Blank or na patterns fall back to `EEE MMM dd`; a missing timezone uses the
+exchange timezone. Uppercase applies to the whole final result for presets and
+custom patterns. Use the consumer's date visibility switches to hide dates.
+
+### Custom weekday and month names
+
+`DateNames` optionally supplies four comma-separated lists. Weekday lists contain
+seven entries starting Monday; month lists contain twelve starting January.
+Missing/blank lists use English. Wrong counts fall back to English, and blank
+individual entries fall back to their English equivalent. The ordinal suffixes
+remain English.
+
+```pine
+var UTIL.DateNames names = UTIL.DateNames.new(
+    shortWeekdays = "Mo,Tu,We,Th,Fr,Sa,Su")
+string issues = UTIL.describeDateNameIssues(names)
+string dateText = UTIL.formatDate(time, "EEE do MMM", syminfo.timezone, false, names)
+```
+
+The host can display nonempty `issues` as a settings warning. The copied
+[DateFormatTester](prep/Tests/Model-A-Adoption-2026-11-28/date-format-a.pine)
+exposes all name lists, a fixed test timestamp, timezone, pattern, and caps controls.
+Its original test-library pin is preserved as supplied.
+
+### Function interactions and consumers
+
+Arrows show data dependencies. The host resolves `DateFormat.toDatePattern()`,
+then calls `formatDate()`. Internally, `buildDateText()` scans tokens and quoted
+literals; `resolveDateToken()` uses numeric, ordinal, calendar, and name helpers.
+`describeDateNameIssues()` is a separate optional diagnostic called by the host.
+
+```mermaid
+flowchart LR
+    menu["Host: DateFormat and custom input"] --> choose["DateFormat.toDatePattern()"]
+    choose --> format["formatDate()"]
+    timestamp["Host timestamp and timezone"] --> format
+    names["DateNames and uppercase flag"] --> format
+    format --> result["Finished date text"]
+    result --> vp["External consumer: VP.setOriginDateText()"]
+    result --> display["Host-owned labels or tables"]
+    names --> issues["describeDateNameIssues()"]
+```
+
+Utilities imports no other library. VP receives the result, not a pattern or a
+Utilities configuration object. See the [VP integration guide](../Volume-Profile/Volume-Profile-Guide.md#host-formatted-origin-dates).
+
+### Adoption and verification
+
+The source was copied from the user's selected Model A. Published library releases
+were confirmed by the user on 2026-11-28, and the VP companion's imports now adopt
+them. See the owning [Utilities release record](AGENTS.md#current-release) and
+[VP release record](../Volume-Profile/AGENTS.md#current-release). The imported
+consumer still needs manual compilation/runtime verification. Model A TESTA pins
+remain historical test evidence.
+
+See [selection and validation evidence](prep/Tests/Model-A-Adoption-2026-11-28/RESULTS.md).
+Earlier implementations and publication drafts from this session are archived in
+the local Tests folders and do not describe this current API.
+
 ## Stage 2: Resolve the Session Clock
 
 Primary functions: `resolveSessionInfo`, `sessionToParts`, `getSessionStartTime`, `isSessionFirstBar`, `isSessionBoundaryInBar`.
@@ -113,7 +223,7 @@ The following uses the published version 1 import, matching `session-example.pin
 ```pine
 //@version=6
 indicator("Utility Session Consumer", overlay = true)
-import OneCleverGuy/UtilityLibrary1CG/1 as UTIL
+import OneCleverGuy/UtilityLibrary1CG/<version> as UTIL
 
 var UTIL.SessionConfig cfg = UTIL.SessionConfig.new(
      preset = UTIL.SessionPreset.Custom, customSession = "0930-1600",

@@ -13,7 +13,9 @@
 //   2. Symbol and units    - asset class detection, tick/pip/price math, risk sizing
 //   3. Time and sessions   - timezones, time tokens, observed-gap handling, session descriptors
 //                            with native timezones, and session lifecycle state
-//   4. Drawing support     - batched property writes, object pools, chart.point construction
+//   4. Date formatting     - preset dropdown, custom patterns, ordinal days, uppercase, and
+//                            custom weekday and month names, all compiled to a plain string
+//   5. Drawing support     - batched property writes, object pools, chart.point construction
 //
 // Boundaries:
 //   - No drawing object is ever created here. Update methods mutate objects the host owns.
@@ -24,7 +26,7 @@
 
 // #endregion Information
 
-//@description Cross-asset utility layer for input enums, symbol unit conversion, risk sizing, drawing support, observed market-gap handling, and session lifecycle state.
+//@description Cross-asset utility layer for input enums, symbol unit conversion, risk sizing, date formatting, drawing support, observed market-gap handling, and session lifecycle state.
 library("UtilityLibrary1CG", overlay = true)
 
 //+-------------------------------------------------------+
@@ -296,6 +298,35 @@ export enum Duration
     Day         = "Day"
     Week        = "Week"
 
+// @enum    DateFormat          Date format dropdown. Titles show Wednesday, 25 March 2026 followed by the pattern.
+//                              Convert with toDatePattern().
+// @field   Custom              Uses the custom pattern passed to toDatePattern().
+export enum DateFormat
+    DayMonth             = "Wed Mar 25  (EEE MMM dd)"
+    WeekdayDayMonth      = "Wed 25 Mar  (EEE dd MMM)"
+    WeekdayDayMonthDot   = "Wed 25.03  (EEE dd.MM)"
+    WeekdayDayMonthNum   = "Wed 25/03  (EEE dd/MM)"
+    WeekdayMonthDayNum   = "Wed 03/25  (EEE MM/dd)"
+    WeekdayDay           = "Wed 25  (EEE dd)"
+    WeekdayOrdinal       = "Wed 25th  (EEE do)"
+    WeekdayMonthOrdinal  = "Wed Mar 25th  (EEE MMM do)"
+    FullDay              = "Wednesday  (EEEE)"
+    ShortDay             = "Wed  (EEE)"
+    DayMonthDot          = "25.03  (dd.MM)"
+    DayMonthNum          = "25/03  (dd/MM)"
+    MonthDayNum          = "03/25  (MM/dd)"
+    DayShortMonth        = "25 Mar  (dd MMM)"
+    ShortMonthDay        = "Mar 25  (MMM dd)"
+    ShortMonthOrdinal    = "Mar 25th  (MMM do)"
+    DayMonthYearDot      = "25.03.2026  (dd.MM.yyyy)"
+    DayMonthYearNum      = "25/03/2026  (dd/MM/yyyy)"
+    MonthDayYearNum      = "03/25/2026  (MM/dd/yyyy)"
+    DayShortMonthYear    = "25 Mar 2026  (dd MMM yyyy)"
+    ShortMonthDayYear    = "Mar 25, 2026  (MMM dd, yyyy)"
+    FullMonthOrdinalYear = "March 25th, 2026  (MMMM do, yyyy)"
+    IsoDate              = "2026-03-25  (yyyy-MM-dd)"
+    Custom               = "Custom Pattern"
+
 // @enum    AssetClass          Normalized symbol categories resolved from syminfo.type.
 export enum AssetClass
     Forex    = "Forex"
@@ -419,6 +450,17 @@ export enum SessionAnchor
 // #endregion Exported Enums
 
 // #region Exported UDTs **********************************
+
+// @type    DateNames                   Optional replacement weekday and month names. Blank lists use English.
+// @field   shortWeekdays (string)      Seven comma-separated short weekday names, Monday first.
+// @field   fullWeekdays  (string)      Seven comma-separated full weekday names, Monday first.
+// @field   shortMonths   (string)      Twelve comma-separated short month names, January first.
+// @field   fullMonths    (string)      Twelve comma-separated full month names, January first.
+export type DateNames
+    string shortWeekdays = ""
+    string fullWeekdays  = ""
+    string shortMonths   = ""
+    string fullMonths    = ""
 
 // @type    IntrabarScan                Aggregated one-minute data for a time range inside the current bar.
 // @field   openPrice   (float)         First one-minute open inside the range.
@@ -580,6 +622,38 @@ export method toMinuteInt(Minutes this) =>
 export method toHhmm(QuarterHours this) =>
     string dropdownLabel = str.tostring(this)
     str.substring(dropdownLabel, 0, 2) + str.substring(dropdownLabel, 3, 5)
+
+// @function toDatePattern                      - Converts a date format selection into a pattern for formatDate().
+// @param    this          (DateFormat)         - Date format enum value.
+// @param    _customPattern (string)            - Pattern returned for DateFormat.Custom.
+// @returns                (string)             - Date pattern. formatDate() applies its default to a blank custom pattern.
+export method toDatePattern(DateFormat this, string _customPattern = na) =>
+    switch this
+        DateFormat.DayMonth             => "EEE MMM dd"
+        DateFormat.WeekdayDayMonth      => "EEE dd MMM"
+        DateFormat.WeekdayDayMonthDot   => "EEE dd.MM"
+        DateFormat.WeekdayDayMonthNum   => "EEE dd/MM"
+        DateFormat.WeekdayMonthDayNum   => "EEE MM/dd"
+        DateFormat.WeekdayDay           => "EEE dd"
+        DateFormat.WeekdayOrdinal       => "EEE do"
+        DateFormat.WeekdayMonthOrdinal  => "EEE MMM do"
+        DateFormat.FullDay              => "EEEE"
+        DateFormat.ShortDay             => "EEE"
+        DateFormat.DayMonthDot          => "dd.MM"
+        DateFormat.DayMonthNum          => "dd/MM"
+        DateFormat.MonthDayNum          => "MM/dd"
+        DateFormat.DayShortMonth        => "dd MMM"
+        DateFormat.ShortMonthDay        => "MMM dd"
+        DateFormat.ShortMonthOrdinal    => "MMM do"
+        DateFormat.DayMonthYearDot      => "dd.MM.yyyy"
+        DateFormat.DayMonthYearNum      => "dd/MM/yyyy"
+        DateFormat.MonthDayYearNum      => "MM/dd/yyyy"
+        DateFormat.DayShortMonthYear    => "dd MMM yyyy"
+        DateFormat.ShortMonthDayYear    => "MMM dd, yyyy"
+        DateFormat.FullMonthOrdinalYear => "MMMM do, yyyy"
+        DateFormat.IsoDate              => "yyyy-MM-dd"
+        DateFormat.Custom               => _customPattern
+        =>                                 "EEE MMM dd"
 
 // @function toLineStyle                        - Converts a line style selection into a Pine line style constant.
 // @param    this          (LineStyle)          - Line style enum value.
@@ -852,17 +926,57 @@ const int MS_PER_HOUR     = 3600000
 const int MS_PER_DAY      = 86400000
 const int MS_PER_WEEK     = 604800000
 const int MINUTES_PER_DAY = 1440
-
 // Forex quotes are priced one decimal finer than a pip on most feeds.
 const int FOREX_TICKS_PER_PIP = 10
-
 // A one-day interruption separates weekends and full-market holidays from normal overnight closures.
 const int LONG_GAP_MIN_MS = MS_PER_DAY
-
 // Day arithmetic is anchored at noon so a DST transition cannot move a date across midnight.
 const int NOON_HOUR = 12
 
+const string DEFAULT_DATE_PATTERN   = "EEE MMM dd"
+const string DATE_TOKEN_SYMBOLS     = "yYMmdDEHhsaQwzZ"
+const string DATE_QUOTE             = "'"
+const string ORDINAL_MARKER         = "o"
+const string NAME_SEPARATOR         = ","
+const string DEFAULT_SHORT_WEEKDAYS = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
+const string DEFAULT_FULL_WEEKDAYS  = "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday"
+const string DEFAULT_SHORT_MONTHS   = "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
+const string DEFAULT_FULL_MONTHS    = "January,February,March,April,May,June,July,August,September,October,November,December"
+const int    DAYS_PER_WEEK          = 7
+const int    MONTHS_PER_YEAR        = 12
+const int    MONTHS_PER_QUARTER     = 3
+const int    YEARS_PER_CENTURY      = 100
+// Shifts Pine's Sunday-first weekday number to a Monday-first list index.
+const int    MONDAY_FIRST_SHIFT     = 5
+// Token lengths that select each textual or numeric variant.
+const int    PADDED_TOKEN_LENGTH    = 2
+const int    SHORT_NAME_LENGTH      = 3
+const int    FULL_NAME_LENGTH       = 4
+const int    NARROW_MONTH_LENGTH    = 5
+
 // #endregion Helper Globals
+
+// #region Exported Globals *******************************
+
+// Ready-made tooltip for any custom date pattern input.
+export const string DATE_PATTERN_HELP = "Samples use Wednesday, 25 March 2026, 14:05:09.\n\n"
+                                      + "Weekday: E = W, EE = We, EEE = Wed, EEEE = Wednesday\n"
+                                      + "Day: d = 25, dd = 25 (the 5th shows as 5 or 05)\n"
+                                      + "Ordinal day: do = 25th (1st, 2nd, 3rd, 4th, 21st)\n"
+                                      + "Day of year: DDD = 84\n"
+                                      + "Month: M = 3, MM = 03, MMM = Mar, MMMM = March, MMMMM = M\n"
+                                      + "Year: yy = 26, yyyy = 2026\n"
+                                      + "Period: w = 13 (week), Q = 1, QQQ = Q1\n"
+                                      + "Time: HH = 14, h = 2, mm = 05, ss = 09, a = PM, z = timezone\n\n"
+                                      + "mm means month unless the pattern includes an hour.\n"
+                                      + "Spaces and punctuation show as typed. Put words in single quotes.\n\n"
+                                      + "Examples:\n"
+                                      + "EEE dd.MM  >  Wed 25.03\n"
+                                      + "EEE do MMM  >  Wed 25th Mar\n"
+                                      + "MMMM do, yyyy  >  March 25th, 2026\n"
+                                      + "'Week' w  >  Week 13"
+
+// #endregion Exported Globals
 
 // #endregion Global Variables
 
@@ -949,7 +1063,7 @@ export pipsToPrice(float _pips, float _pipSizeOverride = na) =>
 
 // #endregion Symbol And Unit Functions
 
-// #region Quantity And Notional Functions *********************************
+// #region Quantity And Notional Functions ****************
 
 // @function defaultQuantityStep                - Returns a sensible quantity increment for the current asset class.
 // @returns                (float)              - 1.0 for whole-unit markets, 0.01 for crypto. Override per venue when needed.
@@ -1061,6 +1175,233 @@ export barDayBoundaryOffsetMs(string _timezone, int _hour, int _minute) =>
 
 // #endregion Time Functions
 
+// #region Date Format Functions **************************
+
+// #region Date Format Helpers //
+
+characterAt(string _source, int _position) =>
+    string result = ""
+    if _position < str.length(_source)
+        result := str.substring(_source, _position, _position + 1)
+    result
+
+countRepeatedSymbols(string _pattern, int _start) =>
+    string symbol = characterAt(_pattern, _start)
+    int position = _start + 1
+    while characterAt(_pattern, position) == symbol
+        position += 1
+    position - _start
+
+// A doubled quote prints one apostrophe. An unclosed quote keeps the remaining
+// text literal so a typing mistake never stops the script.
+readQuotedLiteral(string _pattern, int _start) =>
+    int    patternLength = str.length(_pattern)
+    int    position      = _start + 1
+    string literalText   = ""
+    if characterAt(_pattern, position) == DATE_QUOTE
+        literalText := DATE_QUOTE
+        position += 1
+    else
+        bool isClosed = false
+        while position < patternLength and not isClosed
+            string current = characterAt(_pattern, position)
+            if current != DATE_QUOTE
+                literalText += current
+                position += 1
+            else if characterAt(_pattern, position + 1) == DATE_QUOTE
+                literalText += DATE_QUOTE
+                position += 2
+            else
+                isClosed := true
+                position += 1
+    [literalText, position]
+
+// Spreadsheet users commonly type "dd/mm/yyyy". Lowercase m therefore means
+// minutes only when the unquoted pattern also asks for an hour.
+hasHourToken(string _pattern) =>
+    bool isQuoted = false
+    bool hasHour  = false
+    int  position = 0
+    while position < str.length(_pattern)
+        string current = characterAt(_pattern, position)
+        if current == DATE_QUOTE
+            isQuoted := not isQuoted
+        else if not isQuoted and (current == "h" or current == "H")
+            hasHour := true
+        position += 1
+    hasHour
+
+formatDateNumber(int _value, int _tokenLength) =>
+    (_tokenLength >= PADDED_TOKEN_LENGTH ? padTwoDigits(_value) : str.tostring(_value))
+
+ordinalDayText(int _day) =>
+    int  lastTwoDigits = _day % 100
+    int  lastDigit     = _day % 10
+    bool isTeen        = lastTwoDigits >= 11 and lastTwoDigits <= 13
+    string suffix = switch
+        isTeen         => "th"
+        lastDigit == 1 => "st"
+        lastDigit == 2 => "nd"
+        lastDigit == 3 => "rd"
+        =>                "th"
+    str.tostring(_day) + suffix
+
+// A custom list is used only when it holds the expected number of names, which
+// prevents a missing comma from silently shifting every day or month.
+pickDateName(string _customList, string _defaultList, int _expectedCount, int _index) =>
+    string result = ""
+    if not na(_customList)
+        array<string> customNames = str.split(_customList, NAME_SEPARATOR)
+        if array.size(customNames) == _expectedCount
+            result := str.trim(array.get(customNames, _index))
+    if str.length(result) == 0
+        result := array.get(str.split(_defaultList, NAME_SEPARATOR), _index)
+    result
+
+weekdayText(int _time, string _timezone, int _tokenLength, DateNames _names) =>
+    int dayIndex = (dayofweek(_time, _timezone) + MONDAY_FIRST_SHIFT) % DAYS_PER_WEEK
+    string dayName = (_tokenLength >= FULL_NAME_LENGTH
+        ? pickDateName(_names.fullWeekdays, DEFAULT_FULL_WEEKDAYS, DAYS_PER_WEEK, dayIndex)
+        : pickDateName(_names.shortWeekdays, DEFAULT_SHORT_WEEKDAYS, DAYS_PER_WEEK, dayIndex)
+        )
+    // One and two letter tokens abbreviate the short name.
+    if _tokenLength < SHORT_NAME_LENGTH
+        dayName := str.substring(dayName, 0, math.min(_tokenLength, str.length(dayName)))
+    dayName
+
+monthText(int _time, string _timezone, int _tokenLength, DateNames _names) =>
+    int monthNumber = month(_time, _timezone)
+    int monthIndex  = monthNumber - 1
+    string result = ""
+    if _tokenLength < SHORT_NAME_LENGTH
+        result := formatDateNumber(monthNumber, _tokenLength)
+    else if _tokenLength == FULL_NAME_LENGTH
+        result := pickDateName(_names.fullMonths, DEFAULT_FULL_MONTHS, MONTHS_PER_YEAR, monthIndex)
+    else
+        result := pickDateName(_names.shortMonths, DEFAULT_SHORT_MONTHS, MONTHS_PER_YEAR, monthIndex)
+        if _tokenLength >= NARROW_MONTH_LENGTH
+            result := characterAt(result, 0)
+    result
+
+dayOfYearNumber(int _time, string _timezone) =>
+    int targetNoon = wallClockTimestamp(_time, NOON_HOUR, 0, _timezone)
+    int firstNoon  = timestamp(_timezone, year(_time, _timezone), 1, 1, NOON_HOUR, 0)
+    int(math.round(float(targetNoon - firstNoon) / MS_PER_DAY)) + 1
+
+resolveDateToken(int _time, string _timezone, string _token, bool _isMinuteContext, DateNames _names) =>
+    string symbol      = characterAt(_token, 0)
+    int    tokenLength = str.length(_token)
+    bool   isDaySymbol = symbol == "d" or symbol == "D"
+    switch
+        symbol == "y" or symbol == "Y" =>
+            int yearNumber = year(_time, _timezone)
+            (tokenLength == PADDED_TOKEN_LENGTH
+                ? padTwoDigits(yearNumber % YEARS_PER_CENTURY)
+                : str.tostring(yearNumber)
+                )
+        symbol == "m" and _isMinuteContext =>
+            formatDateNumber(minute(_time, _timezone), tokenLength)
+        symbol == "M" or symbol == "m" =>
+            monthText(_time, _timezone, tokenLength, _names)
+        symbol == "D" and tokenLength >= SHORT_NAME_LENGTH =>
+            str.tostring(dayOfYearNumber(_time, _timezone))
+        isDaySymbol and tokenLength < SHORT_NAME_LENGTH =>
+            formatDateNumber(dayofmonth(_time, _timezone), tokenLength)
+        symbol == "d" or symbol == "E" =>
+            weekdayText(_time, _timezone, tokenLength, _names)
+        symbol == "H" =>
+            formatDateNumber(hour(_time, _timezone), tokenLength)
+        symbol == "h" =>
+            int halfDayHour = hour(_time, _timezone) % NOON_HOUR
+            formatDateNumber((halfDayHour == 0 ? NOON_HOUR : halfDayHour), tokenLength)
+        symbol == "s" =>
+            formatDateNumber(second(_time, _timezone), tokenLength)
+        symbol == "a" =>
+            (hour(_time, _timezone) < NOON_HOUR ? "AM" : "PM")
+        symbol == "Q" =>
+            int quarterNumber = int((month(_time, _timezone) - 1) / MONTHS_PER_QUARTER) + 1
+            (tokenLength >= SHORT_NAME_LENGTH ? "Q" : "") + str.tostring(quarterNumber)
+        symbol == "w" =>
+            formatDateNumber(weekofyear(_time, _timezone), tokenLength)
+        symbol == "z" or symbol == "Z" =>
+            str.format_time(_time, _token, _timezone)
+        => _token
+
+// Patterns are parsed here instead of being handed to str.format_time(), so
+// unknown characters print as typed and user input cannot be rejected.
+buildDateText(int _time, string _timezone, string _pattern, DateNames _names) =>
+    int    patternLength   = str.length(_pattern)
+    bool   isMinuteContext = hasHourToken(_pattern)
+    string result          = ""
+    int    position        = 0
+    while position < patternLength
+        string symbol = characterAt(_pattern, position)
+        if symbol == DATE_QUOTE
+            [literalText, nextPosition] = readQuotedLiteral(_pattern, position)
+            result += literalText
+            position := nextPosition
+        else if str.contains(DATE_TOKEN_SYMBOLS, symbol)
+            int  tokenLength  = countRepeatedSymbols(_pattern, position)
+            bool isOrdinalDay = tokenLength == 1 and (symbol == "d" or symbol == "D") and
+              characterAt(_pattern, position + 1) == ORDINAL_MARKER
+            if isOrdinalDay
+                result += ordinalDayText(dayofmonth(_time, _timezone))
+                position += 2
+            else
+                string token = str.substring(_pattern, position, position + tokenLength)
+                result += resolveDateToken(_time, _timezone, token, isMinuteContext, _names)
+                position += tokenLength
+        else
+            result += symbol
+            position += 1
+    result
+
+describeNameListIssue(string _listTitle, string _customList, int _expectedCount) =>
+    string issue = ""
+    if not na(_customList) and str.length(str.trim(_customList)) > 0
+        int foundCount = array.size(str.split(_customList, NAME_SEPARATOR))
+        if foundCount != _expectedCount
+            issue := _listTitle + ": expected " + str.tostring(_expectedCount) + " names, found "
+              + str.tostring(foundCount) + ". Using English.\n"
+    issue
+
+// #endregion Date Format Helpers
+
+// @function formatDate                         - Compiles a timestamp and every date option into a plain string.
+//                                                Tokens: E EE EEE EEEE (or ddd dddd) weekday; d dd day;
+//                                                do ordinal day; DDD day of year; M MM MMM MMMM MMMMM month;
+//                                                yy yyyy year; Q QQQ quarter; w ww week; H HH h hh hour;
+//                                                mm minute when an hour is present, otherwise month;
+//                                                ss second; a AM/PM; z Z timezone. Quote literal words.
+// @param    _time          (int)               - UNIX timestamp to format.
+// @param    _pattern       (string)            - Date pattern. na or blank uses "EEE MMM dd".
+// @param    _timezone      (string)            - IANA timezone. na uses the exchange timezone.
+// @param    _isUppercase   (bool)              - Converts the whole result to uppercase when true.
+// @param    _names         (DateNames)         - Replacement weekday and month names. na uses English.
+// @returns                 (string)            - Formatted date text.
+export formatDate(int _time, string _pattern, string _timezone = na, bool _isUppercase = false,
+     DateNames _names = na) =>
+    bool      isBlank          = na(_pattern) or str.length(str.trim(_pattern)) == 0
+    string    resolvedPattern  = (isBlank ? DEFAULT_DATE_PATTERN : _pattern)
+    string    resolvedTimezone = (na(_timezone) ? syminfo.timezone : _timezone)
+    DateNames resolvedNames    = (na(_names) ? DateNames.new() : _names)
+    string    dateText         = buildDateText(_time, resolvedTimezone, resolvedPattern, resolvedNames)
+    (_isUppercase ? str.upper(dateText) : dateText)
+
+// @function describeDateNameIssues             - Reports custom name lists that have the wrong number of entries.
+// @param    _names         (DateNames)         - Custom weekday and month names.
+// @returns                 (string)            - One line per invalid list, or an empty string when all are usable.
+export describeDateNameIssues(DateNames _names) =>
+    string issues = ""
+    if not na(_names)
+        issues += describeNameListIssue("Short weekdays", _names.shortWeekdays, DAYS_PER_WEEK)
+        issues += describeNameListIssue("Full weekdays",  _names.fullWeekdays,  DAYS_PER_WEEK)
+        issues += describeNameListIssue("Short months",   _names.shortMonths,   MONTHS_PER_YEAR)
+        issues += describeNameListIssue("Full months",    _names.fullMonths,    MONTHS_PER_YEAR)
+    str.trim(issues)
+
+// #endregion Date Format Functions
+
 // #region Drawing Support Functions **********************
 
 // @function clearDrawings                      - Deletes drawings and empties any combination of supplied drawing pools.
@@ -1168,7 +1509,7 @@ export sessionDurationMs(string _session) =>
 
 // #endregion Session Parsing Functions
 
-// #region Observed Market Gap Functions *****************
+// #region Observed Market Gap Functions ******************
 
 // @function getObservedLongGap                - Detects a long interruption immediately before the current chart bar.
 // @param    _minimumGapMs (int)               - Smallest qualifying interruption in milliseconds. Defaults to one day.
@@ -1369,7 +1710,6 @@ export requestIntrabarData(simple int _historyDays, bool _required = true) =>
 export scanIntrabarRange(IntrabarData _intrabarData, int _startTime, int _endTime, float _seedHigh, float _seedLow,
      int _seedHighTime, int _seedLowTime) =>
     IntrabarScan scan = IntrabarScan.new(na, _seedHigh, _seedLow, na, _seedHighTime, _seedLowTime, false)
-
     for [index, minuteTime] in _intrabarData.times
         if minuteTime >= _startTime and minuteTime < _endTime
             float minuteHigh = array.get(_intrabarData.highs, index)
@@ -1420,24 +1760,19 @@ sessionEndTimeFromStart(SessionInfo _session, int _sessionStartTime) =>
 resolveLineEndTime(SessionInfo _session, SessionConfig _config, int _sessionEndTime) =>
     string lineEndTimezone = (na(_config.lineEndTimezone) ? _session.timezone : _config.lineEndTimezone)
     int    lineEndTime     = _sessionEndTime
-
     if not na(_config.lineEndHour)
         int sessionEndBoundary = _sessionEndTime + 1
         lineEndTime := wallClockTimestamp(
              sessionEndBoundary, _config.lineEndHour, nz(_config.lineEndMinute, 0), lineEndTimezone)
-
     while lineEndTime < _sessionEndTime
         lineEndTime := shiftWallClockDays(lineEndTime, 1, lineEndTimezone)
-
     if _config.addExtraLineDay
         lineEndTime := shiftWallClockDays(lineEndTime, 1, lineEndTimezone)
-
     lineEndTime
 
 createSessionState(SessionConfig _config, SessionInfo _session, int _dayOffsetMs) =>
     int sessionStartTime = getSessionStartTime(_session, _dayOffsetMs)
     int sessionEndTime   = sessionEndTimeFromStart(_session, sessionStartTime)
-
     // Scheduled boundaries can exist before the session starts. Prices must wait for data.
     SessionState.new(
          float(na),            sessionStartTime,
@@ -1493,27 +1828,23 @@ updateSessionState(SessionState _state, SessionConfig _config, IntrabarData _int
     // Bar replay reports isrealtime on historical bars, so fall back to bar close when timenow runs far ahead.
     bool isReplayLikeRealtime = barstate.isrealtime and timenow > time_close + MS_PER_DAY
     int  evalTime             = (barstate.isrealtime and not isReplayLikeRealtime ? timenow : time_close)
-
     // Session prices depend only on session boundaries, never on drawing expiry.
     int  sessionEndBoundary = _state.sessEndTime + 1
     bool isStartInBar    = _state.sessStartTime >= time and _state.sessStartTime < time_close
     bool isEndInBar      = sessionEndBoundary > time and sessionEndBoundary < time_close
     bool isStartIntrabar = isStartInBar and _state.sessStartTime > time and (barstate.isconfirmed or evalTime >= _state.sessStartTime)
     bool isEndIntrabar   = isEndInBar and (barstate.isconfirmed or evalTime >= _state.sessEndTime)
-
     if evalTime >= _state.sessStartTime and (time < _state.sessEndTime or isEndIntrabar)
         if isStartIntrabar or isEndIntrabar
             float seedHigh  = (isStartInBar ? float(na) : _state.highPrice)
             float seedLow   = (isStartInBar ? float(na) : _state.lowPrice)
             int   scanStart = (isStartIntrabar ? _state.sessStartTime : time)
             int   scanEnd   = math.min(math.min(sessionEndBoundary, time_close), evalTime)
-
             IntrabarScan scan = scanIntrabarRange(
                  _intrabarData,
                  scanStart,          scanEnd,
                  seedHigh,           seedLow,
                  _state.highTime,    _state.lowTime)
-
             if scan.hasData
                 if na(_state.openPrice)
                     _state.openPrice := scan.openPrice
@@ -1538,12 +1869,10 @@ updateSessionState(SessionState _state, SessionConfig _config, IntrabarData _int
                 _state.lowTime  := barStampTime
             applySessionAnchors(_state, isNewHigh, isNewLow, _config.anchor, evalTime)
             _state.closePrice := close
-
     // Session-end anchors follow the current candle while the range is forming, then
     // lock to the scheduled close even when the last update contained no intrabar data.
     if _config.anchor == SessionAnchor.SessionEnd
         applySessionAnchors(_state, false, false, _config.anchor, evalTime)
-
     int renderEndTime = _state.sessEndTime - 1
     if renderEndTime >= time and renderEndTime < time_close and na(_state.sessEndBarTime)
         _state.sessEndBarTime := time
@@ -1560,32 +1889,26 @@ updateSessionState(SessionState _state, SessionConfig _config, IntrabarData _int
 export runSessionEngine(SessionConfig _config, array<SessionState> _states, IntrabarData _intrabarData,
      int _timeNow, int _daysLimit = 5) =>
     SessionInfo sessionInfo = na
-
     if _config.isEnabled
         sessionInfo := resolveSessionInfo(
              _config.preset, _config.customSession, _config.customLabel, _config.timezone)
-
     if timeframe.isintraday and not na(sessionInfo)
         int  extraHistoryDays = (sessionInfo.isDaily ? 2 : 1)
         bool isWithinHistory  = na(_daysLimit) or isWithinHistoryWindow(_daysLimit, last_bar_time, extraHistoryDays)
-
         if isWithinHistory
             [hasLongGap, gapStart, gapEnd, _] = getObservedLongGap(LONG_GAP_MIN_MS)
             if hasLongGap and array.size(_states) > 0
                 for state in _states
                     adjustSessionStateForGap(state, sessionInfo, _config, gapStart, gapEnd)
-
             int  dayOffsetMs = barDayBoundaryOffsetMs(
                  sessionInfo.timezone, sessionInfo.openHour, sessionInfo.openMinute)
             bool isFirstBar  = isSessionFirstBar(sessionInfo, dayOffsetMs)
             bool isLateStart = false
-
             // A chart loaded mid-session, or refreshed inside a session, must still open state.
             if not isFirstBar and not sessionInfo.isDaily
                 isLateStart := isLateSessionStart(sessionInfo, _states, _timeNow)
                 if isLateStart
                     dayOffsetMs := lateStartOffsetMs(sessionInfo, dayOffsetMs)
-
             if isFirstBar or isLateStart
                 int candidateStart = getSessionStartTime(sessionInfo, dayOffsetMs)
                 // A resumed session may cover the next scheduled opening as well.
@@ -1595,10 +1918,8 @@ export runSessionEngine(SessionConfig _config, array<SessionState> _states, Intr
                      (array.get(_states, 0).sessStartTime < candidateStart and array.get(_states, 0).sessEndTime >= candidateStart))
                 if not alreadyStored
                     array.unshift(_states, createSessionState(_config, sessionInfo, dayOffsetMs))
-
             if array.size(_states) > 0
                 updateSessionState(array.get(_states, 0), _config, _intrabarData)
-
     sessionInfo
 
 // @function getActiveSession                   - Returns the session that is currently in progress.
@@ -1650,7 +1971,6 @@ export trimSessionStates(array<SessionState> _states, int _maxSessions) =>
 export planTradeWindow(string _session, string _timezone, int _daysLimit, int _timeNow, int _lastDrawnStart) =>
     SessionInfo     windowInfo = resolveSessionInfo(SessionPreset.Custom, _session, "Trade Window", _timezone)
     TradeWindowPlan plan       = TradeWindowPlan.new()
-
     if not na(windowInfo)
         int  boundaryOffset = barDayBoundaryOffsetMs(
              _timezone, windowInfo.openHour, windowInfo.openMinute)
@@ -1658,18 +1978,14 @@ export planTradeWindow(string _session, string _timezone, int _daysLimit, int _t
         bool isInWindow = isInSession(_session, _timezone)
         if isInWindow and startTime > time
             startTime := shiftWallClockDays(startTime, -1, _timezone)
-
         int  endTime      = sessionEndTimeFromStart(windowInfo, startTime) + 1
         bool alreadyDrawn = not na(_lastDrawnStart) and _lastDrawnStart == startTime
         bool shouldDraw   = false
-
         if not alreadyDrawn and isWithinHistoryWindow(_daysLimit, last_bar_time)
             bool isRealtimeReady = not barstate.isrealtime or _timeNow >= startTime
             shouldDraw := isRealtimeReady and (
                  isSessionFirstBar(windowInfo, boundaryOffset) or isInWindow)
-
         plan := TradeWindowPlan.new(startTime, endTime, isInWindow, alreadyDrawn, shouldDraw)
-
     plan
 
 // #endregion Session Engine Functions

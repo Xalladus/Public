@@ -1,12 +1,22 @@
 # AGENTS.md - Libraries/Volume-Profile
 
-Pine Script v6 state, calculation, and rendering library for fixed and recurring volume profiles. The library owns range membership, volume distribution, POC/Value Area statistics, drawing-budget resolution, history lifecycle, and chart objects. Consumers own inputs, persistent state/config declarations, drawing limits, missing-volume handling, and lower-timeframe requests. Published as:
+Pine Script v6 state, calculation, and rendering library for fixed and recurring volume profiles. The library owns range membership, volume distribution, POC/Value Area statistics, drawing-budget resolution, history lifecycle, and chart objects. Consumers own inputs, persistent state/config declarations, drawing limits, missing-volume handling, and lower-timeframe requests.
+
+## Current release
+
+- Script: `1CG-Volume-Profile-Library.pine`.
+- Published release: **5**.
+- Publication visibility: Unconfirmed.
+- Release confirmation source/date: user confirmed the published version on 2026-11-28.
+- Maintained source: selected Model A, adopted locally on 2026-11-28.
+
+Confirmed import:
 
 ```pine
-import OneCleverGuy/VolumeProfileLibrary/4 as VP
+import OneCleverGuy/VolumeProfileLibrary/5 as VP
 ```
 
-The library has no imported dependencies. A consumer may use `InputLibrary` to build compatible enum, timezone, line-style, and text-size values.
+The library has no imported dependencies. The host may use [Utilities](../Pine-Script-Utilities/AGENTS.md#current-release) for input conversions and finished date text; VP imports no formatter.
 
 ---
 
@@ -14,6 +24,7 @@ The library has no imported dependencies. A consumer may use `InputLibrary` to b
 
 ```pine
 VP.createState() -> ProfileState
+VP.setOriginDateText(ProfileState _state, ProfileConfig _cfg, string _dateText) -> ProfileState
 VP.getMostRecentPoc(ProfileState _state) -> float
 VP.getMostRecentLevels(ProfileState _state) -> [float, float, float]
 VP.getMostRecentPocVolumes(ProfileState _state) -> [float, float, float]
@@ -63,17 +74,6 @@ Exported limits:
 | `Solid` | Draw one filled ribbon per region. |
 | `Gradient` | Draw three to eight adaptive ribbons per region. |
 
-### `DateFormat`
-
-| Value | Pattern | Meaning |
-|-------|---------|---------|
-| `DayMonth` | `"EEE MMM dd"` | Formatted day of week and month day (e.g. `Mon Aug 31`). |
-| `FullDay` | `"EEEE"` | Full day of week (e.g. `Monday`). |
-| `ShortDay` | `"EEE"` | 3-letter day of week (e.g. `Mon`). |
-| `DayMonthNum` | `"dd/MM"` | Day/Month numbers (e.g. `31/08`). |
-| `MonthDayNum` | `"MM/dd"` | Month/Day numbers (e.g. `08/31`). |
-| `IsoDate` | `"yyyy-MM-dd"` | ISO date (e.g. `2026-08-31`). |
-
 ---
 
 ## Exported Types
@@ -107,7 +107,6 @@ Visual styling passed through `ProfileConfig.style`.
 | `vahLabelPrefix` | `string` | `"VAH"` | Value Area High origin label text prefix. |
 | `valLabelPrefix` | `string` | `"VAL"` | Value Area Low origin label text prefix. |
 | `showValueAreaDate` | `bool` | `true` | Include origin date on VAH/VAL labels. |
-| `dateFormat` | `DateFormat` | `DateFormat.DayMonth` | Date format applied to level labels. |
 
 ### `ProfileConfig`
 
@@ -167,7 +166,7 @@ Persistent engine state. Declare once with `var`; read diagnostic and latest-val
 
 ### `Profile`
 
-Exported because it is stored inside `ProfileState`, but operationally engine-owned. It contains timestamps, source-entry arrays, distributed row arrays, calculated POC/VA values, completion state, and all drawing IDs. Consumers should not construct or mutate it directly.
+Exported because it is stored inside `ProfileState`, but operationally engine-owned. It contains timestamps, source-entry arrays, distributed row arrays, calculated POC/VA values, completion state, and all drawing IDs. Consumers should not construct or mutate it directly. `originDateText` is host-injected text; `na` uses the default `EEE MMM dd` fallback. Use `setOriginDateText()` after `update()` rather than assigning the field directly.
 
 ---
 
@@ -175,6 +174,7 @@ Exported because it is stored inside `ProfileState`, but operationally engine-ow
 
 | Function | Arguments | Returns | Meaning |
 |----------|-----------|---------|---------|
+| `setOriginDateText` | `_state`: state after update; `_cfg`: same runtime config; `_dateText`: finished origin label text | `ProfileState` | Stores text on the active profile; refreshes active level labels immediately on the last bar. No active profile is a no-op. |
 | `createState` | None | `ProfileState` | Creates empty persistent history arrays and state. |
 | `getMostRecentPoc` | `_state` | `float` | Returns the retained latest POC, or `na` before calculation. |
 | `getMostRecentLevels` | `_state` | `[float, float, float]` | Returns retained POC, VAH, and VAL. |
@@ -212,6 +212,10 @@ VP
 |       +-- renderProfileLevels(...)
 |   +-- refreshLevelExtensions(...)
 |
++-- Host Date Injection
+|   +-- setOriginDateText(...) -> active.originDateText
+|       +-- renderProfileLevels(...) (last bar)
+|
 +-- Public Lifecycle
     +-- createState() -> ProfileState
     +-- update(...) -> ProfileState
@@ -223,8 +227,10 @@ VP
 
 ## Standard Integration Pattern
 
+Use the numeric import confirmed in [Current release](#current-release).
+
 ```pine
-import OneCleverGuy/VolumeProfileLibraryTESTB/3 as VP
+import OneCleverGuy/VolumeProfileLibrary/<version> as VP
 
 indicator("Volume Profile Consumer", overlay = true, max_boxes_count = 500,
     max_lines_count = 500, max_labels_count = 500, max_polylines_count = 100)
@@ -242,7 +248,10 @@ profileState := VP.update(
     ltfHighs, ltfLows, ltfCloses, ltfVolumes)
 
 [poc, vaHigh, vaLow] = VP.getMostRecentLevels(profileState)
+bool hasLevels = not na(poc) and not na(vaHigh) and not na(vaLow)
 ```
+
+Optional custom date text is injected after the update call, formatted by the host from `profileState.active.startTime`. See [the guide](Volume-Profile-Guide.md#host-formatted-origin-dates). VP uses its built-in default when no text is supplied.
 
 ---
 
@@ -272,4 +281,11 @@ profileState := VP.update(
 | Fallback data | When `_useIntrabar` is false or arrays have no coverage, the library distributes chart-bar OHLCV. |
 | Volume precondition | The consumer should raise or suppress execution on symbols without usable volume. |
 | Engine-owned `Profile` | Do not mutate profile arrays or drawing IDs from consumer code. |
+| Date-text boundary | VP accepts finished text through `setOriginDateText()`. The earlier `ProfileStyle.dateFormat` field, preset enum, and builder types/functions are removed. |
+| Date lifecycle | Call after `update()` when an active profile needs text. Text is cached on each profile and retained with history. Existing visibility switches still control display. |
 | Typed branch fallbacks | Use a terminal `int(na)` only when terminal branches otherwise resolve to incompatible types. |
+
+## Verification
+
+- 2026-11-28: selected Model A copied with only its production library declaration restored. This supersedes the session's earlier date APIs; prior source/docs/publication drafts are preserved under local Tests.
+- [Adoption evidence](prep/Tests/Model-A-Adoption-2026-11-28/RESULTS.md). Publication remains a manual user step.

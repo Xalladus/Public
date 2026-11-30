@@ -4,19 +4,19 @@ Pine Script v6 utility and session-state library. The library owns enums, valida
 
 ## Current release
 
-- Published release: **Unconfirmed**.
-- Publication visibility: **Unconfirmed**.
-- Confirmation source/date: no user confirmation or verified publication information recorded; repository instructions reviewed on 2026-10-13.
+- Script: `1CG-PS-Utilities.pine`.
+- Published release: **2**.
+- Publication visibility: **Public, open-source**, previously verified from the [TradingView publication](https://www.tradingview.com/script/5zVjeGfI-Pine-Script-Utility-Library-1CG/).
+- Release confirmation source/date: user confirmed the published version on 2026-11-28.
+- Maintained source: selected Model A, adopted locally on 2026-11-28.
 
-The previous AGENTS.md described the import below as published and used by Ultra Sessions; no user confirmation or verified publication source/date was recorded.
+Confirmed import:
 
 ```pine
-import OneCleverGuy/UtilityLibrary1CG/1 as UTIL
+import OneCleverGuy/UtilityLibrary1CG/2 as UTIL
 ```
 
-Other documentation uses `<version>` and links to [this release record](#current-release).
-Local edits and documentation checks do not advance or confirm a published release.
-Executable imports retain explicit numeric dependency pins; preserve historical test versions.
+Other documentation uses `<version>` and links here. Preserve numeric executable pins and historical test evidence.
 
 ## Dependencies
 
@@ -81,6 +81,7 @@ UTIL.toTimezone(Timezones this) -> string
 UTIL.toHourInt(Hours this) -> int
 UTIL.toMinuteInt(Minutes this) -> int
 UTIL.toHhmm(QuarterHours this) -> string
+UTIL.toDatePattern(DateFormat this, string _customPattern = na) -> string
 UTIL.toLineStyle(LineStyle this) -> string
 UTIL.toLineWidth(LineSize this) -> int
 UTIL.toTextSizeString(TextSize this) -> string
@@ -111,6 +112,8 @@ UTIL.hhmmToMinutes(string _hhmm) -> int
 UTIL.minutesToHhmm(int _minutesOfDay) -> string
 UTIL.barDurationMs() -> int
 UTIL.barDayBoundaryOffsetMs(string _timezone, int _hour, int _minute) -> int
+UTIL.formatDate(int _time, string _pattern, string _timezone = na, bool _isUppercase = false, DateNames _names = na) -> string
+UTIL.describeDateNameIssues(DateNames _names) -> string
 UTIL.clearDrawings(array<line> lines = na, array<label> labels = na, array<box> boxes = na, array<polyline> polylines = na) -> int
 UTIL.trimPool(int maxSize, array<line> lines = na, array<label> labels = na, array<box> boxes = na, array<polyline> polylines = na) -> int
 UTIL.toChartPoints(array<int> _times, array<float> _prices) -> array<chart.point>
@@ -151,6 +154,39 @@ Regular numeric ranges are summarized below. Timezone and preset members are lis
 | `LineExtend`, `LabelStyle` | Extension: `none`, `right`, `left`, `both`. Labels: `center`, `down`, `left`, `right`, `up`, `lowLeft`, `lowRight`, `upperLeft`, `upperRight`. |
 | `SessionPreset` | `Custom`; regional `Fx*`, exchange `Eq*`, futures `Fut*`, and daily `Daily*` schedules. Resolve through `resolveSessionInfo`; do not duplicate preset lookup tables in consumers. |
 | `SessionAnchor` | `SessionEnd` (default; current chart bar while active), `SessionOpen`, `ExtremeTime`; controls level anchors, not OHLC collection. |
+
+### Date formatting
+
+`DateFormat` contains 23 presets plus Custom Pattern. Titles show a sample date and the actual pattern; call `toDatePattern()` rather than converting titles with `str.tostring()`.
+
+| Member | Dropdown title | Pattern |
+|---|---|---|
+| `DayMonth` | Wed Mar 25  (EEE MMM dd) | `EEE MMM dd` |
+| `WeekdayDayMonth` | Wed 25 Mar  (EEE dd MMM) | `EEE dd MMM` |
+| `WeekdayDayMonthDot` | Wed 25.03  (EEE dd.MM) | `EEE dd.MM` |
+| `WeekdayDayMonthNum` | Wed 25/03  (EEE dd/MM) | `EEE dd/MM` |
+| `WeekdayMonthDayNum` | Wed 03/25  (EEE MM/dd) | `EEE MM/dd` |
+| `WeekdayDay` | Wed 25  (EEE dd) | `EEE dd` |
+| `WeekdayOrdinal` | Wed 25th  (EEE do) | `EEE do` |
+| `WeekdayMonthOrdinal` | Wed Mar 25th  (EEE MMM do) | `EEE MMM do` |
+| `FullDay` | Wednesday  (EEEE) | `EEEE` |
+| `ShortDay` | Wed  (EEE) | `EEE` |
+| `DayMonthDot` | 25.03  (dd.MM) | `dd.MM` |
+| `DayMonthNum` | 25/03  (dd/MM) | `dd/MM` |
+| `MonthDayNum` | 03/25  (MM/dd) | `MM/dd` |
+| `DayShortMonth` | 25 Mar  (dd MMM) | `dd MMM` |
+| `ShortMonthDay` | Mar 25  (MMM dd) | `MMM dd` |
+| `ShortMonthOrdinal` | Mar 25th  (MMM do) | `MMM do` |
+| `DayMonthYearDot` | 25.03.2026  (dd.MM.yyyy) | `dd.MM.yyyy` |
+| `DayMonthYearNum` | 25/03/2026  (dd/MM/yyyy) | `dd/MM/yyyy` |
+| `MonthDayYearNum` | 03/25/2026  (MM/dd/yyyy) | `MM/dd/yyyy` |
+| `DayShortMonthYear` | 25 Mar 2026  (dd MMM yyyy) | `dd MMM yyyy` |
+| `ShortMonthDayYear` | Mar 25, 2026  (MMM dd, yyyy) | `MMM dd, yyyy` |
+| `FullMonthOrdinalYear` | March 25th, 2026  (MMMM do, yyyy) | `MMMM do, yyyy` |
+| `IsoDate` | 2026-03-25  (yyyy-MM-dd) | `yyyy-MM-dd` |
+| `Custom` | Custom Pattern | `custom input` |
+
+`DATE_PATTERN_HELP` is an exported constant string for a consumer's pattern tooltip. Formatting is performed by `formatDate()` and returns finished text. The earlier `DatePart`, `DateSeparator`, `DateFormatConfig`, `buildDateFormat()`, and `toDateFormat()` drafts are superseded.
 
 ### `Timezones` members
 
@@ -241,6 +277,17 @@ Regular numeric ranges are summarized below. Timezone and preset members are lis
 ## Exported Types
 
 Persist configuration and one newest-first state array per session with `var`. Accessors return references; the engine mutates session records in place. Fields without explicit array defaults must receive initialized arrays before scanning. Timestamps are UNIX milliseconds.
+
+### `DateNames`
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `shortWeekdays` | `string` | `""` | Seven comma-separated short names, Monday first. |
+| `fullWeekdays` | `string` | `""` | Seven full names, Monday first. |
+| `shortMonths` | `string` | `""` | Twelve short names, January first. |
+| `fullMonths` | `string` | `""` | Twelve full names, January first. |
+
+Missing names use English. Incorrect list counts fall back to English; blank individual entries also fall back. `describeDateNameIssues()` reports nonblank lists with incorrect counts.
 
 ### `IntrabarScan`
 
@@ -360,6 +407,16 @@ Public API gives exact argument order, types, and defaults. This grouped referen
 | `updateLine`, `updateLabel`, `updateBox`, `updateTableCell` | `this`: existing object; optional properties below; table also needs `_column`, `_row` | Same `line`, `label`, `box`, or `table` reference | Mutate existing host objects and return the same ID. Optional `na` properties are unchanged; coordinate mode is unchanged. |
 | `clearDrawings`, `trimPool`, `toChartPoints` | Optional object pools; `maxSize`: per-pool limit for trim; `_times`, `_prices`: point coordinates | `int` deleted count, `int` remaining count, or `array<chart.point>` | Clear deletes objects/empties arrays and returns deleted count. Trim pops oldest objects from newest-first pools and returns total remaining count. Points uses the shorter time/price array. |
 
+### Date-format operations
+
+| Function | Arguments | Returns / behavior |
+|---|---|---|
+| `toDatePattern` | `this`: `DateFormat`; `_customPattern`: optional string | Pattern string, or custom input for Custom. A blank custom pattern gets its default in `formatDate()`. |
+| `formatDate` | `_time`: timestamp; `_pattern`: format; `_timezone`: optional IANA string; `_isUppercase`: optional flag; `_names`: optional `DateNames` | Finished date text. Blank/na pattern defaults to `EEE MMM dd`; missing timezone uses exchange timezone; missing names use English. |
+| `describeDateNameIssues` | `_names`: `DateNames` | Warning text for wrong list counts, or empty string. |
+| Private parser helpers | `buildDateText`, `resolveDateToken`, `readQuotedLiteral`, `hasHourToken`, `countRepeatedSymbols`, `characterAt` | Scan tokens and quoted literals; lowercase m is month unless an unquoted hour token is present. |
+| Private value helpers | `formatDateNumber`, `ordinalDayText`, `pickDateName`, `weekdayText`, `monthText`, `dayOfYearNumber`, `describeNameListIssue` | Resolve numeric widths, English ordinal suffixes, replacement names, calendar values, and list warnings. |
+
 ### Arguments for multi-parameter operations
 
 Defaults are listed in Public API; parameters with defaults are optional. Shared drawing options are documented once below. Each method requires its existing object receiver; table updates also require zero-based `_column` and `_row`. All optional drawing properties use `na` to leave the property unchanged.
@@ -475,6 +532,12 @@ UTIL
 |   |-- Enum conversion methods
 |   |-- Price, tick, pip and quantity helpers
 |   +-- HHMM parsing and calendar helpers
+|-- Date formatting (host owns inputs and timestamp)
+|   |-- DateFormat.toDatePattern -> pattern
+|   |-- formatDate -> buildDateText
+|   |   |-- readQuotedLiteral / hasHourToken
+|   |   +-- resolveDateToken -> ordinalDayText / weekdayText / monthText
+|   +-- describeDateNameIssues -> describeNameListIssue
 |-- Session pipeline (host calls each bar)
 |   |-- resolveSessionInfo -> presetToSessionInfo / buildSessionInfo
 |   |-- needsSessionIntrabars -> barDayBoundaryOffsetMs / wallClockTimestamp
@@ -555,6 +618,7 @@ The existing API includes drawing setters/deleters and a conditional request wra
 | Rule | Detail |
 |---|---|
 | Persist independent state | Use `var` configurations and one newest-first array per session. UDT accessors return references, not copies. |
+| Date output | Pass `formatDate()` result as finished text to VP. Patterns and Utilities UDTs do not cross the VP boundary. Use the host's date visibility switches to hide dates; a blank pattern uses the default. |
 | Pass configuration explicitly | Construct descriptors from arguments. Do not restore mutable global preset objects accessed by exports. |
 | Strict engine session syntax | Use exactly `HHMM-HHMM`, valid hours and minutes. Invalid parsing returns `na`; equal endpoints mean 24 hours. Weekday masks and split periods are not supported by this parser. Native membership wrappers have a separate contract. |
 | Preset timezone ownership | Presets use their native timezone; custom timezone applies to Custom. IANA identifiers handle seasonal offsets. Presets are schedule envelopes, not holiday or lunch-break calendars. |
@@ -600,3 +664,10 @@ setup, action, expected/observed results, and evidence. State **What this proves
 and **What this does not prove**; preserve earlier observations and numeric test pins.
 Link evidence here and keep publication, compilation, historical execution, and
 live behavior distinct. Add dated results without rewriting earlier evidence.
+
+### Model A adoption - 2026-11-28
+
+- Selected source copied from DataAnnotation Model A, with only the production library declaration restored. Earlier work from this session is superseded and archived under local Tests.
+- User will update TradingView manually. Current published version is not advanced by this adoption.
+- [Selection, normalization, compilation, and publication evidence](prep/Tests/Model-A-Adoption-2026-11-28/RESULTS.md).
+- [Original Model A date tester](prep/Tests/Model-A-Adoption-2026-11-28/date-format-a.pine) is local-only and retains its original test-library import pin.

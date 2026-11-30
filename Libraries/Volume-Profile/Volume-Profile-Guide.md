@@ -2,6 +2,8 @@
 
 This internal guide explains how `VolumeProfileLibrary` divides ownership, processes profile data, resolves drawing budgets, and retains recurring-session history.
 
+See [Current release](AGENTS.md#current-release) for publication status.
+
 ## Architecture and Ownership
 
 `VolumeProfileLibrary` is a stateful volume-distribution engine with an embedded renderer. It supports fixed and recurring ranges, box and polyline displays, Point of Control (POC), Value Area High (VAH), Value Area Low (VAL), retained session history, and optional lower-timeframe accumulation.
@@ -74,6 +76,78 @@ The consumer should read diagnostic and latest-value fields but should not mutat
 - `extendLevelsExtraSession` extends completed recurring levels through their successor.
 
 The shared `MAX_ROW_COUNT` is `200`. This is a library design limit shared by boxes and polylines so one Rows setting controls the complete profile. It is not the point limit of an individual Pine polyline.
+
+### Host-Formatted Origin Dates
+
+Model A keeps date formatting in the host. `ProfileStyle` has no `dateFormat`
+field. Each `Profile` caches optional `originDateText`, initially na. Without
+injection, `profileOriginDayText()` uses the built-in `EEE MMM dd` fallback with
+the configured profile timezone. VP imports no formatter library.
+
+The host may use Utilities' presets/custom patterns or any other text provider.
+Pass the finished text through `setOriginDateText()` after `update()` when an
+active profile needs its text:
+
+```pine
+profileState := VP.update(profileState, profileConfig, useIntrabar,
+    ltfHighs, ltfLows, ltfCloses, ltfVolumes)
+
+bool needsOriginDate = not na(profileState.active) and na(profileState.active.originDateText)
+if needsOriginDate
+    string dateText = UTIL.formatDate(profileState.active.startTime, datePattern,
+        profileConfig.timezone, i_dateUppercase)
+    VP.setOriginDateText(profileState, profileConfig, dateText)
+```
+
+The companion additionally gates this work on enabled date labels. Its inputs
+are one preset menu, a Custom Pattern text field enabled for Custom, and an
+uppercase checkbox that also applies to presets. `DATE_PATTERN_HELP` supplies
+the custom input tooltip. See [Utilities date formatting](../Pine-Script-Utilities/Pine-Script-Utilities-Guide.md#date-formatting-presets-and-custom-patterns).
+
+`setOriginDateText()` stores text only on the active profile. If no profile exists,
+it returns the state unchanged. On the last bar it calls `renderProfileLevels()`
+to refresh labels already drawn by `update()`. On historical bars, the cached text
+is available when that profile is archived and rendered. Completed history retains
+its own stored text. Existing prefix and date visibility controls remain in force.
+
+The solid arrows below are data dependencies. VP receives finished text rather
+than a date pattern or any Utilities UDT.
+
+```mermaid
+flowchart LR
+    timestamp["ProfileState.active.startTime"] --> formatter["Host: UTIL.formatDate() or another provider"]
+    options["Host pattern, timezone, uppercase, optional names"] --> formatter
+    formatter --> inject["setOriginDateText()"]
+    inject --> cache["Profile.originDateText"]
+    cache --> date["profileOriginDayText()"]
+    fallback["EEE MMM dd fallback when cache is na"] --> date
+    date --> text["levelLabelText()"]
+    controls["Prefixes and visibility"] --> text
+```
+
+Arrows in this separate diagram show execution and timing gates:
+
+```mermaid
+flowchart TD
+    update["VP.update()"] --> gate{"Host: active profile needs origin text?"}
+    gate -- yes --> format["Host formats active.startTime"]
+    format --> set["VP.setOriginDateText()"]
+    set --> last{"barstate.islast"}
+    last -- yes --> render["renderProfileLevels() refresh"]
+    last -- no --> retain["Cached for later profile rendering"]
+```
+
+This replaces earlier session drafts that passed a builder configuration or a
+format string into `ProfileStyle.dateFormat`. Use the injection function for custom
+dates, or leave the host integration absent for the built-in default. Date visibility
+toggles control whether date text is displayed.
+
+The user confirmed the published library releases on 2026-11-28. The companion
+now adopts their numeric imports; see [Current release](AGENTS.md#current-release)
+and the [Utilities release record](../Pine-Script-Utilities/AGENTS.md#current-release).
+Imported compilation and runtime verification remain manual steps. Earlier
+[adoption evidence](prep/Tests/Model-A-Adoption-2026-11-28/RESULTS.md) retains
+the original test pins and pre-publication validation scope.
 
 ## Processing Pipeline
 
@@ -156,7 +230,7 @@ indicator("Volume Profile Consumer", overlay = true,
 The library intentionally leaves the lower-timeframe request in the consumer. Request the chart timeframe at or below one minute to avoid requesting a timeframe that is not lower than the chart:
 
 ```pine
-import OneCleverGuy/VolumeProfileLibrary/<version>
+import OneCleverGuy/VolumeProfileLibrary/<version> as VP
 
 var VP.ProfileState profileState = VP.createState()
 var VP.ProfileStyle profileStyle = VP.ProfileStyle.new()

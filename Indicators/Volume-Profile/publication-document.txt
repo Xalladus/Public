@@ -77,3 +77,15 @@ This update introduces higher row resolution, POC volume metrics in both the Dat
 [*]Updated inline settings for TradingView's automatic input alignment, with shorter POC and VA Lines titles.
 [*]Prefix/Date controls the POC label prefix and origin-date toggle. VAH/VAL/Date controls the VAH prefix, VAL prefix, and origin-date toggle, in that order. Tooltips explain each row.
 [/list]
+
+[b]Update - Preset and Custom Label Dates[/b]
+
+The Label Dates settings now use a compact menu, a custom pattern text field, and an uppercase option for POC, VAH, and VAL origin labels.
+
+[list]
+[*][b]Readable preset menu[/b]: Choose from 23 date presets, each displaying a sample followed by its pattern. Options include full US dates, full dotted dates, ISO, weekday/month names, and ordinal days.
+[*][b]Custom Pattern[/b]: Choose Custom Pattern in the menu to enable the text field. The tooltip explains tokens and examples such as EEE dd.MM, EEE do MMM, and MMMM do, yyyy.
+[*][b]Caps[/b]: The checkbox next to the custom pattern converts the date text to uppercase for any selected format.
+[*][b]Profile-specific dates[/b]: The indicator formats each profile's origin timestamp in the selected timezone and supplies the finished text to VP. Each profile retains its own date text with its history.
+[*]Existing date visibility switches, label prefixes, profile calculations, and retained level/volume outputs continue to serve their existing roles.
+[/list]

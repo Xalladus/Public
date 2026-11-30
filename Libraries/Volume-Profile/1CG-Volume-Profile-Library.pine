@@ -13,6 +13,9 @@
 // fills, range boxes, level lines, labels, and one-session level extensions.
 // Drawing budgets are resolved automatically while the latest calculated
 // levels remain available to consumer scripts.
+//
+// Level labels show the origin date as "EEE MMM dd". A host script can inject
+// any other text, formatted however it chooses, through setOriginDateText().
 
 // #endregion Information
 
@@ -45,15 +48,6 @@ export enum PolylineFill
     Solid    = "Solid"
     Gradient = "Gradient"
 
-// @enum    DateFormat          Date format applied to POC, VAH, and VAL origin labels.
-export enum DateFormat
-    DayMonth    = "EEE MMM dd"
-    FullDay     = "EEEE"
-    ShortDay    = "EEE"
-    DayMonthNum = "dd/MM"
-    MonthDayNum = "MM/dd"
-    IsoDate     = "yyyy-MM-dd"
-
 // #endregion Exported Enums
 
 // #region Exported UDTs **********************************
@@ -79,29 +73,27 @@ export enum DateFormat
 // @field   vahLabelPrefix               Value Area High origin label text prefix.
 // @field   valLabelPrefix               Value Area Low origin label text prefix.
 // @field   showValueAreaDate            Include origin date on VAH/VAL labels.
-// @field   dateFormat                   Date format applied to level labels.
 export type ProfileStyle
-    color      buyColor                     = #26a69a
-    color      sellColor                    = #ef5350
-    color      totalColor                   = #2962ff
-    int        outsideValueAreaTransparency = 75
-    color      rangeBackgroundColor         = #2962ff12
-    color      pocColor                     = #ff0000
-    int        pocWidth                     = 2
-    string     pocStyle                     = line.style_solid
-    color      pocTextColor                 = #ff0000
-    string     pocTextSize                  = size.small
-    string     pocLabelPrefix               = "POC"
-    bool       showPocDate                  = true
-    color      valueAreaColor               = #2962ff
-    int        valueAreaWidth               = 1
-    string     valueAreaStyle               = line.style_solid
-    color      valueAreaTextColor           = #2962ff
-    string     valueAreaTextSize            = size.small
-    string     vahLabelPrefix               = "VAH"
-    string     valLabelPrefix               = "VAL"
-    bool       showValueAreaDate            = true
-    DateFormat dateFormat                   = DateFormat.DayMonth
+    color  buyColor                     = #26a69a
+    color  sellColor                    = #ef5350
+    color  totalColor                   = #2962ff
+    int    outsideValueAreaTransparency = 75
+    color  rangeBackgroundColor         = #2962ff12
+    color  pocColor                     = #ff0000
+    int    pocWidth                     = 2
+    string pocStyle                     = line.style_solid
+    color  pocTextColor                 = #ff0000
+    string pocTextSize                  = size.small
+    string pocLabelPrefix               = "POC"
+    bool   showPocDate                  = true
+    color  valueAreaColor               = #2962ff
+    int    valueAreaWidth               = 1
+    string valueAreaStyle               = line.style_solid
+    color  valueAreaTextColor           = #2962ff
+    string valueAreaTextSize            = size.small
+    string vahLabelPrefix               = "VAH"
+    string valLabelPrefix               = "VAL"
+    bool   showValueAreaDate            = true
 
 // @type    ProfileConfig       Consumer configuration for the profile engine.
 // @field   rangeMode                 How the profile range is anchored.
@@ -192,6 +184,7 @@ export type ProfileConfig
 // @field   primaryPolyline     Connected buy endpoints in split mode, total-volume endpoints otherwise.
 // @field   secondaryPolyline   Connected outer sell endpoints in split mode.
 // @field   fillPolylines       Closed ribbon bands used for solid and gradient region fills.
+// @field   originDateText      Host-injected origin date text. na uses "EEE MMM dd".
 export type Profile
     int             startTime          = na
     int             endTime            = na
@@ -229,6 +222,7 @@ export type Profile
     polyline        primaryPolyline    = na
     polyline        secondaryPolyline  = na
     array<polyline> fillPolylines      = na
+    string          originDateText     = na
 
 // @type    ProfileState        Persistent engine state owned by the consumer via `var`.
 // @field   active                  Profile currently accepting bars (or last completed non-recurring profile).
@@ -596,8 +590,11 @@ renderRangeBox(Profile _profile, ProfileConfig _cfg) =>
     // The create/update/delete branches return different types.
     int(na)
 
-profileOriginDayText(Profile _profile, ProfileConfig _cfg, ProfileStyle _style) =>
-    str.format_time(_profile.startTime, str.tostring(_style.dateFormat), _cfg.timezone)
+profileOriginDayText(Profile _profile, ProfileConfig _cfg) =>
+    string originDay = _profile.originDateText
+    if na(originDay)
+        originDay := str.format_time(_profile.startTime, LEVEL_LABEL_DAY_FORMAT, _cfg.timezone)
+    originDay
 
 levelLabelText(string _prefix, bool _showDate, string _dateText) =>
     string trimmedPrefix = str.trim(_prefix)
@@ -652,7 +649,7 @@ syncLevelLabel(label _label, bool _show, int _xTime, float _price, string _text,
 renderPocLevel(Profile _profile, ProfileConfig _cfg) =>
     ProfileStyle style = _cfg.style
     bool   canDraw   = _cfg.showPoc and not na(_profile.pocRow)
-    string originDay = profileOriginDayText(_profile, _cfg, style)
+    string originDay = profileOriginDayText(_profile, _cfg)
     string labelText = levelLabelText(style.pocLabelPrefix, style.showPocDate, originDay)
     bool   showLabel = canDraw and _cfg.showPocLabel and str.length(labelText) > 0
     _profile.pocLine  := syncLevelLine(_profile.pocLine, canDraw, _profile.startTime, _profile.endTime,
@@ -664,7 +661,7 @@ renderPocLevel(Profile _profile, ProfileConfig _cfg) =>
 renderValueAreaLevels(Profile _profile, ProfileConfig _cfg) =>
     ProfileStyle style = _cfg.style
     bool   canDraw      = _cfg.showValueAreaLines and not na(_profile.pocRow)
-    string originDay    = profileOriginDayText(_profile, _cfg, style)
+    string originDay    = profileOriginDayText(_profile, _cfg)
     string vahText      = levelLabelText(style.vahLabelPrefix, style.showValueAreaDate, originDay)
     string valText      = levelLabelText(style.valLabelPrefix, style.showValueAreaDate, originDay)
     bool   showVahLabel = canDraw and _cfg.showValueAreaLabels and str.length(vahText) > 0
@@ -1108,6 +1105,20 @@ export update(ProfileState _state, ProfileConfig _cfg, bool _useIntrabar, array<
             renderProfile(_state.active, _cfg, _state.resolvedFillBands)
         if _cfg.showVisuals and _cfg.extendLevelsExtraSession
             refreshLevelExtensions(_state, _cfg)
+    _state
+
+// @function setOriginDateText                    - Inject the origin date text for the active profile's level labels.
+//                                                  Optional. Call after update() when state.active.originDateText is na.
+// @param    _state        (ProfileState)         - Persistent engine state after its current-bar update.
+// @param    _cfg          (ProfileConfig)        - The same configuration passed to update().
+// @param    _dateText     (string)               - Finished text, formatted by the host from state.active.startTime.
+// @returns                (ProfileState)         - The same state object.
+export setOriginDateText(ProfileState _state, ProfileConfig _cfg, string _dateText) =>
+    if not na(_state.active)
+        _state.active.originDateText := _dateText
+        // update() has already drawn a last-bar profile, so its labels need one refresh.
+        if barstate.islast
+            renderProfileLevels(_state.active, _cfg)
     _state
 
 // #endregion Profile Lifecycle Functions
