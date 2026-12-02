@@ -11,7 +11,7 @@
 
 ## Dependencies
 
-No imported libraries. Follow the shared [style guide](../../docs/style-guide.md), [AGENTS.md standard](../../docs/agents-file-standard.md), [guide standard](../../docs/guide-standards.md), and [publication markup reference](../../docs/tradingview-publication-markup.md).
+No imported libraries. Follow the shared [style guide](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Pine/style-guide.md), [AGENTS.md standard](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Documentation/agents-file-standard.md), [guide standard](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Documentation/guide-standards.md), and [publication markup reference](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/References/TradingView/tradingview-publication-markup.md).
 
 ## Files and navigation
 

@@ -13,7 +13,7 @@
 
 The executable source imports `OneCleverGuy/InputLibrary/<version>` as `iLib` for timezone, line style/width, text size, and alignment enums and conversion methods. The import retains its existing numeric pin. This legacy library has no owning source or release record in the repository; do not silently migrate it to UtilityLibrary1CG.
 
-Follow the shared [style guide](../../docs/style-guide.md) and [AGENTS.md standard](../../docs/agents-file-standard.md).
+Follow the shared [style guide](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Pine/style-guide.md) and [AGENTS.md standard](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Documentation/agents-file-standard.md).
 
 ## Files and navigation
 

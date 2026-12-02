@@ -52,11 +52,11 @@ Quick reference: [Public API](#public-api), [Exported Enums](#exported-enums),
 [Execution Ownership](#execution-ownership), [Rules And Pitfalls](#rules-and-pitfalls),
 and [Verification](#verification).
 
-Follow the local shared standards: [Pine coding style](../../docs/style-guide.md),
-[AGENTS.md structure](../../docs/agents-file-standard.md),
-[Markdown documentation](../../docs/markdown-documentation-standard.md),
-[guide writing](../../docs/guide-standards.md), and
-[TradingView publication markup](../../docs/tradingview-publication-markup.md).
+Follow the local shared standards: [Pine coding style](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Pine/style-guide.md),
+[AGENTS.md structure](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Documentation/agents-file-standard.md),
+[Markdown documentation](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Documentation/markdown-documentation-standard.md),
+[guide writing](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Documentation/guide-standards.md), and
+[TradingView publication markup](https://github.com/Xalladus/Headquarters/blob/main/Knowledge/References/TradingView/tradingview-publication-markup.md).
 These docs match the sibling Trading-View-Scripts standards as reviewed on 2026-10-13.
 
 Keep source, guide, publication text, and `AGENTS.md` at the component root.

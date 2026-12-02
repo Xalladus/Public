@@ -20,8 +20,8 @@ import OneCleverGuy/UtilityLibrary1CG/<version> as UTIL
 ```
 
 Local implementation: `../../Libraries/Pine-Script-Utilities/1CG-PS-Utilities.pine`.
-See that library's `AGENTS.md` for its API. Follow `../../docs/style-guide.md`,
-`../../docs/agents-file-standard.md` and `../../docs/tradingview-publication-markup.md`.
+See that library's `AGENTS.md` for its API. Follow `https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Pine/style-guide.md`,
+`https://github.com/Xalladus/Headquarters/blob/main/Knowledge/Standards/Documentation/agents-file-standard.md` and `https://github.com/Xalladus/Headquarters/blob/main/Knowledge/References/TradingView/tradingview-publication-markup.md`.
 Keep published import versions verified; never add library-to-library imports.
 The dependency's release record belongs to
 [`Libraries/Pine-Script-Utilities/AGENTS.md`](../../Libraries/Pine-Script-Utilities/AGENTS.md#current-release).
