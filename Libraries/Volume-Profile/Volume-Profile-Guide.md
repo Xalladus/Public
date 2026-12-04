@@ -73,7 +73,9 @@ The consumer should read diagnostic and latest-value fields but should not mutat
 - `showRangeBox` reserves and draws a range box for every represented session.
 - `maxBoxBudget` and `maxPolylineBudget` configure custom drawing ceilings when sharing resources with other indicators.
 - POC and Value Area lines, labels, custom prefixes, date visibility, and date format have dedicated settings.
-- `extendLevelsExtraSession` extends completed recurring levels through their successor.
+- `rangeHighlightValueArea` uses VAH and VAL as the highlight bounds without changing the profile time span.
+- `stylePreviousProfiles` enables independent line and label styling via `previousStyle` and the previous-level visibility flags. The library still draws the profiles.
+- `extendLevelSessions` sets the number of observed successor sessions; 0 disables extension and -1 preserves the legacy `extendLevelsExtraSession` behavior.
 
 The shared `MAX_ROW_COUNT` is `200`. This is a library design limit shared by boxes and polylines so one Rows setting controls the complete profile. It is not the point limit of an individual Pine polyline.
 
@@ -215,7 +217,7 @@ Fixed profiles do not rotate through recurring history. A completed fixed profil
 - The levels contain the POC, VAH, and VAL lines and their optional labels.
 - Disabling `showVisuals` deletes both parts while calculations continue.
 
-When `extendLevelsExtraSession` is enabled, a completed recurring profile's selected levels end at its successor's end time. Until a successor exists, the newest completed profile follows the latest bar. The extension refresh runs on the last bar because the endpoints depend on the current session chain.
+With `extendLevelSessions` above zero, completed recurring levels stop at the end of the chosen observed successor session. While that session is still pending, the lines and labels follow the latest observed bar. Fixed ranges and highlight boxes are not extended. The extension refresh runs on the last bar because the endpoints depend on the current session chain.
 
 ## Consumer Integration
 

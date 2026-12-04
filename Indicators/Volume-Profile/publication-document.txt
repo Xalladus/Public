@@ -89,3 +89,12 @@ The Label Dates settings now use a compact menu, a custom pattern text field, an
 [*][b]Profile-specific dates[/b]: The indicator formats each profile's origin timestamp in the selected timezone and supplies the finished text to VP. Each profile retains its own date text with its history.
 [*]Existing date visibility switches, label prefixes, profile calculations, and retained level/volume outputs continue to serve their existing roles.
 [/list]
+
+[b]Update - Range Highlights and Session Levels (2026-12-04 UTC, published)[/b]
+
+[list]
+[*]Highlight Range now lets you choose Full Range or shade only between Value Area High and Low. Full Range remains the default.
+[*]Latest Profile and Previous Profiles have independent Point of Control and Value Area line and label controls. Latest lines default to 2 px; previous lines default to 1 px.
+[*]Extend Lines (Sessions) can carry completed profile levels through a chosen number of subsequent observed sessions. It defaults to 0 (no extension).
+[*]Removed redundant visibility switches. The Buy/Sell split remains an estimate, not bid/ask delta.
+[/list]

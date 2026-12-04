@@ -5,15 +5,14 @@ Pine Script v6 state, calculation, and rendering library for fixed and recurring
 ## Current release
 
 - Script: `1CG-Volume-Profile-Library.pine`.
-- Published release: **5**.
-- Publication visibility: Unconfirmed.
-- Release confirmation source/date: user confirmed the published version on 2026-11-28.
-- Maintained source: selected Model A, adopted locally on 2026-11-28.
+- Published release: **6**, public. [TradingView library](https://www.tradingview.com/script/A2ob3yE0-Volume-Profile-Library-1CG/).
+- Verified on 2026-12-04 UTC from the publication page and clean compilation of the separate indicator against v6.
+- The library retains calculation, rendering, history, and drawing budgets. The experimental TEST split was not adopted.
 
 Confirmed import:
 
 ```pine
-import OneCleverGuy/VolumeProfileLibrary/5 as VP
+import OneCleverGuy/VolumeProfileLibrary/6 as VP
 ```
 
 The library has no imported dependencies. The host may use [Utilities](../Pine-Script-Utilities/AGENTS.md#current-release) for input conversions and finished date text; VP imports no formatter.

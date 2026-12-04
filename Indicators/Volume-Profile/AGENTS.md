@@ -7,10 +7,10 @@ Pine Script v6 example consumer for fixed and recurring volume profiles. The ind
 ## Current release
 
 - Script: `1CG-Volume-Profile.pine`.
-- Published release identifier and visibility: Unconfirmed.
-- Confirmation source/date: no verified publication information supplied as of 2026-10-31.
-- Selected local Model A adopted 2026-11-28; user will publish/update TradingView manually. Local edits do not establish a new published release.
-- Dependency adoption: on 2026-11-28, the companion's numeric imports were updated to the user-confirmed releases in the libraries' linked Current release sections. This local pin update has not been compiled or run against the imported publications. Model A's original tested imports remain in [historical adoption evidence](../../Libraries/Pine-Script-Utilities/prep/Tests/Model-A-Adoption-2026-11-28/RESULTS.md).
+- Published update: [Volume Profile Fixed/Range [1CG]](https://www.tradingview.com/script/x2pcVS1a-Volume-Profile-Fixed-Range-1CG/), public, verified on 2026-12-04 UTC.
+- Released imports: `OneCleverGuy/UtilityLibrary1CG/2` and `OneCleverGuy/VolumeProfileLibrary/6`.
+- The indicator compiled cleanly against public library v6 and drew on the AI test layout. The publication chart image was preserved.
+- See [Website-Features.md](Website-Features.md) for current features and defaults. Earlier Model A evidence remains in the adoption record below.
 
 ## Dependencies
 
@@ -28,8 +28,9 @@ Pine Script v6 example consumer for fixed and recurring volume profiles. The ind
 | `Fixed Anchors` | Absolute Range Start and Range End pickers for fixed modes. |
 | `Recurring Anchors` | Daily anchor/session controls and requested previous sessions. |
 | `Profile` | Value Area %, Rows, and Width %. Rows drives statistics and both renderers. |
-| `Display` | Master visual toggle, renderer, box outside-VA dimming, and polyline fill. |
-| `Appearance` | Buy/sell split, colors, range box, POC/VA lines and labels, and level extension. |
+| `Display` | Renderer, box outside-VA dimming, and polyline fill. |
+| `Appearance` | Buy/sell split, colors, range-highlight scope and fill, and level extension. |
+| `Latest Profile` / `Previous Profiles` | Independent POC and VAH/VAL line and label controls; default widths 2 px / 1 px. |
 | `Label Dates` | Sample-and-pattern preset menu, Custom Pattern text, and uppercase toggle. |
 | `Debug` | Optional last-bar statistics table. |
 
@@ -119,7 +120,7 @@ FixedRangeVolumeProfile
 | Drawing declarations | Keep the indicator declaration at 500 boxes, 100 polylines, 500 lines, and 500 labels. |
 | Persistent config | `profileStyle` and `profileConfig` use `var`; input changes restart the script and rebuild them. |
 | Input layout | Keep input calls compact. Align tooltip continuation operators at or beyond the tooltip declaration `=` column. Within a shared `inline` row, align each `group` argument and leave one blank line after the inline block. Name input-activity gates `a_` plus a three-letter abbreviation, align their declaration `=` with the surrounding input declarations, define them immediately after their parent inputs, and reuse them for dependent controls. Do not wrap only one or two trailing arguments onto a new line; when wrapping is necessary, indent continuation content beyond the declaration's `=`. |
-| Input order | Profile is Value Area %, Rows, Width %; Display begins with Show Profile Visuals; Appearance begins with Split Buy/Sell. |
+| Input order | Profile is Value Area %, Rows, Width %; Display begins with the renderer; Appearance begins with Split Buy/Sell. |
 | Inline titles | Within each `group` and `inline` row, only the first input has a non-empty title; every later title is `""`, never a space. Keep the first title as short as possible while remaining clear. `Prefix/Date` means POC prefix then date toggle; `VAH/VAL/Date` means VAH prefix, VAL prefix, then date toggle. Tooltips explain control order. |
 | Date cache | `needsOriginDate` gates work to an active profile with na cached text. Use `setOriginDateText()` after update; it refreshes last-bar labels. The default Custom Pattern is `EEE dd.MM`; uppercase applies to presets and custom output. |
 | Invisible outputs | Keep the latest-level and POC volume `plot()` calls at global scope with `display.data_window`. |

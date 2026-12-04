@@ -22,7 +22,7 @@ indicator("Volume Profile Fixed/Range/Session", "VolProfile", overlay = true, ma
     max_labels_count = 500, max_polylines_count = 100)
 
 import OneCleverGuy/UtilityLibrary1CG/2 as UTIL
-import OneCleverGuy/VolumeProfileLibrary/5 as VP
+import OneCleverGuy/VolumeProfileLibrary/6 as VP
 
 //+-------------------------------------------------------+
 //                          INPUTS                        |
@@ -43,7 +43,6 @@ string tt_historyCount    = "Completed sessions to keep on the chart in the recu
                           + " Fewer rows, no buy/sell split, or a lighter line fill let more sessions stay fully drawn."
                           + " The statistics table compares full sessions with the requested count."
 string tt_valueArea       = "Percentage of total volume covered by the value area. Calculated even when profile visuals are hidden."
-string tt_showVisuals     = "Show profile drawings on the chart. Calculations, statistics, and Data Window values remain available when disabled."
 string tt_splitBuySell    = "Split each profile into estimated buy and sell volume using the close location inside each source bar."
 string tt_widthPercent    = "Percentage of the range width the largest row fills."
 string tt_display         = "Boxes draws the row histogram. Polylines connect row endpoints with straight segments."
@@ -56,15 +55,15 @@ string tt_lineFill        = "Region fill for the polyline displays. None draws o
                           + " its profile color. Gradient fades from the origin-facing edge toward the profile line using 3 to 8 bands;"
                           + " the band count adapts automatically so the requested sessions fit Pine's polyline limit."
 string tt_rowColors       = "Buy, sell, and single-color profile colors. Opacity is respected by boxes and polylines."
-string tt_rangeBox        = "Range highlight box visibility and fill color."
+string tt_rangeBox        = "Turn range shading on or off, choose Full Range or Value Area, and set the fill color."
 string tt_poc             = "Point of Control line visibility, color, width, and style."
 string tt_pocLabel        = "POC label visibility, text color, and size. Labels appear at the right end of each POC line."
 string tt_pocText         = "POC label prefix text, followed by the option to show the origin date."
 string tt_valueAreaLines  = "Value Area High and Low lines share one toggle, color, width, and style."
 string tt_valueAreaLabels = "VAH and VAL label visibility, text color, and size. Labels appear at the right end of each value-area line."
 string tt_valueAreaText   = "VAH prefix text, VAL prefix text, and the option to show the origin date, in that order."
-string tt_extendLevels    = "Extend each completed session's POC and value-area lines until the end of the following session."
-                          + " The newest completed session's lines follow the latest bar until the next session begins. Recurring modes only."
+string tt_extendLevels    = "Number of following chart sessions to extend each completed profile's levels. Zero disables extension."
+                          + " Counts sessions with bars, not calendar days. Only retained profiles are extended."
 string tt_dateFormat      = "Date shown on POC, VAH, and VAL labels. Each choice shows a sample followed by its pattern."
                           + " Select Custom Pattern to build your own."
 string tt_customPattern   = "Text box: your pattern, used with Custom Pattern. Checkbox: uppercase the date in any format.\n\n"
@@ -117,10 +116,9 @@ i_widthPercent = input.float(100.0, "Width %", minval = 1.0, maxval = 100.0, ste
 // #region Display ****************************************
 
 var string iGroupDisplay = "Display"
-i_showVisuals = input.bool(true, "Show Profile Visuals", group = iGroupDisplay, tooltip = tt_showVisuals, display = display.none)
-i_display     = input.enum(VP.ProfileDisplay.Boxes, "Display", group = iGroupDisplay, tooltip = tt_display, active = i_showVisuals)
-bool a_box    = i_showVisuals and i_display == VP.ProfileDisplay.Boxes
-bool a_ply    = i_showVisuals and i_display != VP.ProfileDisplay.Boxes
+i_display     = input.enum(VP.ProfileDisplay.Boxes, "Display", group = iGroupDisplay, tooltip = tt_display)
+bool a_box    = i_display == VP.ProfileDisplay.Boxes
+bool a_ply    = i_display != VP.ProfileDisplay.Boxes
 
 i_dimOutsideValueArea = input.bool(true, "Dim Outside VA", group = iGroupDisplay, inline = "VA", tooltip = tt_outsideVA, display = display.none, active = a_box)
 i_outTransparency     = input.int(75, "",                  group = iGroupDisplay, inline = "VA", minval = 0, maxval = 100, display = display.none, active = a_box and i_dimOutsideValueArea)
@@ -132,53 +130,88 @@ i_lineFill            = input.enum(VP.PolylineFill.Gradient, "Line Fill", group 
 // #region Appearance *************************************
 
 var string iGroupAppearance = "Appearance"
-i_splitBuySell        = input.bool(true, "Split Buy/Sell", group = iGroupAppearance, tooltip = tt_splitBuySell, display = display.none, active = i_showVisuals)
-i_buyColor            = input.color(color.new(#26a69a, 35), "Row Colors", group = iGroupAppearance, inline = "RC", tooltip = tt_rowColors, display = display.none, active = i_showVisuals)
-i_sellColor           = input.color(color.new(#ef5350, 35), "",           group = iGroupAppearance, inline = "RC", display = display.none, active = i_showVisuals)
-i_totalColor          = input.color(color.new(#2962ff, 35), "",           group = iGroupAppearance, inline = "RC", display = display.none, active = i_showVisuals)
+i_splitBuySell        = input.bool(true, "Split Buy/Sell", group = iGroupAppearance, tooltip = tt_splitBuySell, display = display.none)
+i_buyColor            = input.color(color.new(#26a69a, 35), "Row Colors", group = iGroupAppearance, inline = "RC", tooltip = tt_rowColors, display = display.none)
+i_sellColor           = input.color(color.new(#ef5350, 35), "",           group = iGroupAppearance, inline = "RC", display = display.none)
+i_totalColor          = input.color(color.new(#2962ff, 35), "",           group = iGroupAppearance, inline = "RC", display = display.none)
 
-i_showRangeBox        = input.bool(true,       "Range Box", group = iGroupAppearance, inline = "RB", tooltip = tt_rangeBox, display = display.none, active = i_showVisuals)
-bool a_rbx            = i_showVisuals and i_showRangeBox
-i_rangeFill           = input.color(#2962ff12, "",          group = iGroupAppearance, inline = "RB", display = display.none, active = a_rbx)
+i_showRangeBox        = input.bool(true,       "Highlight Range", group = iGroupAppearance, inline = "RB", tooltip = tt_rangeBox, display = display.none)
+bool a_rbx            = i_showRangeBox
+i_rangeHighlight      = input.string("Full Range", "", options = ["Full Range", "Value Area"], group = iGroupAppearance, inline = "RB", display = display.none, active = a_rbx)
+i_rangeFill           = input.color(#2962ff12, "",                                             group = iGroupAppearance, inline = "RB", display = display.none, active = a_rbx)
 
-i_showPoc             = input.bool(true, "POC",              group = iGroupAppearance, inline = "PC", tooltip = tt_poc, display = display.none, active = i_showVisuals)
-bool a_poc            = i_showVisuals and i_showPoc
-i_pocColor            = input.color(#ff0000, "",             group = iGroupAppearance, inline = "PC", display = display.none, active = a_poc)
-i_pocWidth            = input.enum(UTIL.LineSize.normal, "", group = iGroupAppearance, inline = "PC", display = display.none, active = a_poc)
-i_pocStyle            = input.enum(UTIL.LineStyle.solid, "", group = iGroupAppearance, inline = "PC", display = display.none, active = a_poc)
+bool a_prv = a_rec and i_historyCount > 0
 
-i_showPocLabel        = input.bool(true, "POC Label",       group = iGroupAppearance, inline = "PL", tooltip = tt_pocLabel, display = display.none, active = a_poc)
+var string iGroupLatestProfile = "Latest Profile"
+var string iGroupPreviousProfile = "Previous Profiles"
+
+i_showPoc             = input.bool(true, "POC",              group = iGroupLatestProfile, inline = "PC", tooltip = tt_poc, display = display.none)
+bool a_poc            = i_showPoc
+i_pocColor            = input.color(#ff0000, "",             group = iGroupLatestProfile, inline = "PC", display = display.none, active = a_poc)
+i_pocWidth            = input.enum(UTIL.LineSize.normal, "", group = iGroupLatestProfile, inline = "PC", display = display.none, active = a_poc)
+i_pocStyle            = input.enum(UTIL.LineStyle.solid, "", group = iGroupLatestProfile, inline = "PC", display = display.none, active = a_poc)
+
+i_showPocLabel        = input.bool(true, "POC Label",       group = iGroupLatestProfile, inline = "PL", tooltip = tt_pocLabel, display = display.none, active = a_poc)
 bool a_pcl            = a_poc and i_showPocLabel
-i_pocTextColor        = input.color(#ffffff, "",            group = iGroupAppearance, inline = "PL", display = display.none, active = a_pcl)
-i_pocTextSize         = input.enum(UTIL.TextSize.small, "", group = iGroupAppearance, inline = "PL", display = display.none, active = a_pcl)
+i_pocTextColor        = input.color(#ffffff, "",            group = iGroupLatestProfile, inline = "PL", display = display.none, active = a_pcl)
+i_pocTextSize         = input.enum(UTIL.TextSize.small, "", group = iGroupLatestProfile, inline = "PL", display = display.none, active = a_pcl)
 
-i_pocPrefix           = input.string("POC", "Prefix/Date", group = iGroupAppearance, inline = "PLT", tooltip = tt_pocText, display = display.none, active = a_pcl)
-i_showPocDate         = input.bool(true, "",               group = iGroupAppearance, inline = "PLT", display = display.none, active = a_pcl)
+i_pocPrefix           = input.string("POC", "POC Prefix/Date", group = iGroupLatestProfile, inline = "PLT", tooltip = tt_pocText, display = display.none, active = a_pcl)
+i_showPocDate         = input.bool(true, "",               group = iGroupLatestProfile, inline = "PLT", display = display.none, active = a_pcl)
 
-i_showValueAreaLines  = input.bool(false, "VA Lines",        group = iGroupAppearance, inline = "VL", tooltip = tt_valueAreaLines, display = display.none, active = i_showVisuals)
-bool a_val            = i_showVisuals and i_showValueAreaLines
-i_valueAreaColor      = input.color(#2962ff, "",             group = iGroupAppearance, inline = "VL", display = display.none, active = a_val)
-i_valueAreaWidth      = input.enum(UTIL.LineSize.normal, "", group = iGroupAppearance, inline = "VL", display = display.none, active = a_val)
-i_valueAreaStyle      = input.enum(UTIL.LineStyle.solid, "", group = iGroupAppearance, inline = "VL", display = display.none, active = a_val)
+i_showValueAreaLines  = input.bool(false, "VAH/VAL",        group = iGroupLatestProfile, inline = "VL", tooltip = tt_valueAreaLines, display = display.none)
+bool a_val            = i_showValueAreaLines
+i_valueAreaColor      = input.color(#2962ff, "",             group = iGroupLatestProfile, inline = "VL", display = display.none, active = a_val)
+i_valueAreaWidth      = input.enum(UTIL.LineSize.normal, "", group = iGroupLatestProfile, inline = "VL", display = display.none, active = a_val)
+i_valueAreaStyle      = input.enum(UTIL.LineStyle.solid, "", group = iGroupLatestProfile, inline = "VL", display = display.none, active = a_val)
 
-i_showValueAreaLabels = input.bool(true, "VA Labels",       group = iGroupAppearance, inline = "VB", tooltip = tt_valueAreaLabels, display = display.none, active = a_val)
+i_showValueAreaLabels = input.bool(true, "VAH/VAL Labels",       group = iGroupLatestProfile, inline = "VB", tooltip = tt_valueAreaLabels, display = display.none, active = a_val)
 bool a_vlb            = a_val and i_showValueAreaLabels
-i_valueAreaTextColor  = input.color(#ffffff, "",            group = iGroupAppearance, inline = "VB", display = display.none, active = a_vlb)
-i_valueAreaTextSize   = input.enum(UTIL.TextSize.small, "", group = iGroupAppearance, inline = "VB", display = display.none, active = a_vlb)
+i_valueAreaTextColor  = input.color(#ffffff, "",            group = iGroupLatestProfile, inline = "VB", display = display.none, active = a_vlb)
+i_valueAreaTextSize   = input.enum(UTIL.TextSize.small, "", group = iGroupLatestProfile, inline = "VB", display = display.none, active = a_vlb)
 
-i_vahPrefix           = input.string("VAH", "VAH/VAL/Date", group = iGroupAppearance, inline = "VBT", tooltip = tt_valueAreaText, display = display.none, active = a_vlb)
-i_valPrefix           = input.string("VAL", "",             group = iGroupAppearance, inline = "VBT", display = display.none, active = a_vlb)
-i_showVaDate          = input.bool(true, "",                group = iGroupAppearance, inline = "VBT", display = display.none, active = a_vlb)
+i_vahPrefix           = input.string("VAH", "VAH/VAL Prefixes/Date", group = iGroupLatestProfile, inline = "VBT", tooltip = tt_valueAreaText, display = display.none, active = a_vlb)
+i_valPrefix           = input.string("VAL", "",             group = iGroupLatestProfile, inline = "VBT", display = display.none, active = a_vlb)
+i_showVaDate          = input.bool(true, "",                group = iGroupLatestProfile, inline = "VBT", display = display.none, active = a_vlb)
 
-bool a_ext            = i_showVisuals and a_rec and (i_showPoc or i_showValueAreaLines)
-i_extendLevels        = input.bool(false, "Extend Lines One Extra Session", group = iGroupAppearance, tooltip = tt_extendLevels, display = display.none, active = a_ext)
+i_previousShowPoc             = input.bool(true, "POC",              group = iGroupPreviousProfile, inline = "HPC", tooltip = tt_poc, display = display.none, active = a_prv)
+bool a_hpc            = a_prv and i_previousShowPoc
+i_previousPocColor            = input.color(#ff0000, "",             group = iGroupPreviousProfile, inline = "HPC", display = display.none, active = a_hpc)
+i_previousPocWidth            = input.enum(UTIL.LineSize.thin, "", group = iGroupPreviousProfile, inline = "HPC", display = display.none, active = a_hpc)
+i_previousPocStyle            = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], group = iGroupPreviousProfile, inline = "HPC", display = display.none, active = a_hpc)
+
+i_previousShowPocLabel        = input.bool(true, "POC Label",       group = iGroupPreviousProfile, inline = "HPL", tooltip = tt_pocLabel, display = display.none, active = a_hpc)
+bool a_hpl            = a_hpc and i_previousShowPocLabel
+i_previousPocTextColor        = input.color(#ffffff, "",            group = iGroupPreviousProfile, inline = "HPL", display = display.none, active = a_hpl)
+i_previousPocTextSize         = input.enum(UTIL.TextSize.small, "", group = iGroupPreviousProfile, inline = "HPL", display = display.none, active = a_hpl)
+
+i_previousPocPrefix           = input.string("POC", "POC Prefix/Date", group = iGroupPreviousProfile, inline = "HPT", tooltip = tt_pocText, display = display.none, active = a_hpl)
+i_previousShowPocDate         = input.bool(true, "",               group = iGroupPreviousProfile, inline = "HPT", display = display.none, active = a_hpl)
+
+i_previousShowVa  = input.bool(false, "VAH/VAL",        group = iGroupPreviousProfile, inline = "HVL", tooltip = tt_valueAreaLines, display = display.none, active = a_prv)
+bool a_hva            = a_prv and i_previousShowVa
+i_previousVaColor      = input.color(#2962ff, "",             group = iGroupPreviousProfile, inline = "HVL", display = display.none, active = a_hva)
+i_previousVaWidth      = input.enum(UTIL.LineSize.thin, "", group = iGroupPreviousProfile, inline = "HVL", display = display.none, active = a_hva)
+i_previousVaStyle      = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], group = iGroupPreviousProfile, inline = "HVL", display = display.none, active = a_hva)
+
+i_previousShowVaLabels = input.bool(true, "VAH/VAL Labels",       group = iGroupPreviousProfile, inline = "HVB", tooltip = tt_valueAreaLabels, display = display.none, active = a_hva)
+bool a_hvl            = a_hva and i_previousShowVaLabels
+i_previousVaTextColor  = input.color(#ffffff, "",            group = iGroupPreviousProfile, inline = "HVB", display = display.none, active = a_hvl)
+i_previousVaTextSize   = input.enum(UTIL.TextSize.small, "", group = iGroupPreviousProfile, inline = "HVB", display = display.none, active = a_hvl)
+
+i_previousVahPrefix           = input.string("VAH", "VAH/VAL Prefixes/Date", group = iGroupPreviousProfile, inline = "HVT", tooltip = tt_valueAreaText, display = display.none, active = a_hvl)
+i_previousValPrefix           = input.string("VAL", "",             group = iGroupPreviousProfile, inline = "HVT", display = display.none, active = a_hvl)
+i_previousShowVaDate          = input.bool(true, "",                group = iGroupPreviousProfile, inline = "HVT", display = display.none, active = a_hvl)
+
+bool a_lvl            = a_poc or a_val or a_hpc or a_hva
+i_extendSessions      = input.int(0, "Extend Lines (Sessions)", minval = 0, maxval = VP.MAX_HISTORY_COUNT, group = iGroupAppearance, tooltip = tt_extendLevels, display = display.none, active = a_lvl and a_rec)
 
 // #endregion Appearance
 
 // #region Label Dates ************************************
 
 var string iGroupDates = "Label Dates"
-bool a_dat      = (a_pcl and i_showPocDate) or (a_vlb and i_showVaDate)
+bool a_dat      = (a_pcl and i_showPocDate) or (a_vlb and i_showVaDate) or (a_hpl and i_previousShowPocDate) or (a_hvl and i_previousShowVaDate)
 i_dateFormat    = input.enum(UTIL.DateFormat.DayMonth, "Date Format", group = iGroupDates, tooltip = tt_dateFormat, display = display.none, active = a_dat)
 bool a_cdf      = a_dat and i_dateFormat == UTIL.DateFormat.Custom
 i_customPattern = input.string("EEE dd.MM", "Custom Pattern/Caps",    group = iGroupDates, inline = "DP", tooltip = tt_customPattern, display = display.none, active = a_cdf)
@@ -217,6 +250,12 @@ var bool hasSeenVolume = false
 // #region Functions
 
 // #region Shared Helper Functions ************************
+
+previousLineStyle(simple string _style) =>
+    switch _style
+        "Dashed" => line.style_dashed
+        "Dotted" => line.style_dotted
+        => line.style_solid
 
 formatPrice(float _price) =>
     (na(_price) ? DEBUG_EMPTY_VALUE : str.tostring(_price, format.mintick))
@@ -310,18 +349,34 @@ var VP.ProfileStyle profileStyle = VP.ProfileStyle.new(
     valLabelPrefix               = i_valPrefix,                           showValueAreaDate    = i_showVaDate
 )
 
+var VP.ProfileStyle previousStyle = VP.ProfileStyle.new(
+    pocColor = i_previousPocColor, pocWidth = i_previousPocWidth.toLineWidth(),
+    pocStyle = previousLineStyle(i_previousPocStyle), pocTextColor = i_previousPocTextColor,
+    pocTextSize = i_previousPocTextSize.toTextSizeString(), pocLabelPrefix = i_previousPocPrefix,
+    showPocDate = i_previousShowPocDate,
+    valueAreaColor = i_previousVaColor, valueAreaWidth = i_previousVaWidth.toLineWidth(),
+    valueAreaStyle = previousLineStyle(i_previousVaStyle), valueAreaTextColor = i_previousVaTextColor,
+    valueAreaTextSize = i_previousVaTextSize.toTextSizeString(), vahLabelPrefix = i_previousVahPrefix,
+    valLabelPrefix = i_previousValPrefix, showValueAreaDate = i_previousShowVaDate
+)
+
 var VP.ProfileConfig profileConfig = VP.ProfileConfig.new(
     rangeMode            = i_rangeMode,            rangeStartTime           = rangeStartTime,
     rangeEndTime         = rangeEndTime,           anchorHHMM               = anchorHHMM,
     sessionString        = i_session,              timezone                 = globalTimezone,
     rowCount             = i_rowCount,             valueAreaPercent         = i_valueArea,
-    splitBuySell         = i_splitBuySell,         showVisuals              = i_showVisuals,
+    splitBuySell         = i_splitBuySell,
     widthPercent         = i_widthPercent,         profileDisplay           = i_display,
     polylineFill         = i_lineFill,             historyCount             = i_historyCount,
     showRangeBox         = i_showRangeBox,         dimOutsideValueArea      = i_dimOutsideValueArea,
     showPoc              = i_showPoc,              showPocLabel             = i_showPocLabel,
     showValueAreaLines   = i_showValueAreaLines,   showValueAreaLabels      = i_showValueAreaLabels,
-    extendLevelsExtraSession = i_extendLevels,     style                    = profileStyle
+    style                = profileStyle,
+    rangeHighlightValueArea = i_rangeHighlight == "Value Area",
+    extendLevelSessions = i_extendSessions,
+    stylePreviousProfiles = a_prv, previousStyle = previousStyle,
+    showPreviousPoc = i_previousShowPoc, showPreviousPocLabel = i_previousShowPocLabel,
+    showPreviousVa = i_previousShowVa, showPreviousVaLabels = i_previousShowVaLabels
 )
 
 // #endregion Component Config Assembly

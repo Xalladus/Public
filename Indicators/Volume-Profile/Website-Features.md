@@ -1,0 +1,26 @@
+# Volume Profile Fixed/Range [1CG]: website feature inventory
+
+Status: feature inventory for the public update verified on 2026-12-04 UTC. See the [TradingView indicator](https://www.tradingview.com/script/x2pcVS1a-Volume-Profile-Fixed-Range-1CG/). Website copy and screenshots are not published. This chart indicator and the [Volume Profile Library](../../Libraries/Volume-Profile/) are separate products. A TradingView user adds the indicator to a chart; a Pine developer imports the library. The library owns profile calculation, rendering, history and drawing budgets. The indicator supplies controls, market data and optional date formatting and exposes values.
+
+## What the indicator shows
+
+- See how volume was distributed across price rows in a fixed or recurring time range. Point of Control (POC) is the highest-volume price row. Value Area High and Low (VAH/VAL) bound the area built to contain the configured share of volume.
+- **Range modes:** **From Time** uses an absolute start, **Between Times** uses two absolute timestamps, **Daily Anchor** starts a recurring range at a chosen daily time, and **Daily Session** uses the configured session window. The default is Daily Session, 09:30–16:00 New York. The optional Daily Anchor defaults to 16:00. Fixed pickers show absolute times in the chart timezone; the selected timezone governs recurring anchors/sessions and origin dates.
+- **Profile:** 70% Value Area, 30 price rows (1–200), 100% width and two requested previous sessions in recurring modes. Previous Sessions may request up to 100; actual full coverage depends on the drawing budget.
+- **Display:** Boxes (default), Polylines or Curved Polylines. Boxes can dim rows outside the Value Area (on, 75% transparency by default); polyline fills offer None, Solid or Gradient (default when a polyline renderer is selected). Estimated Buy/Sell is on by default; disable the split to use a total-volume color.
+- **Highlight Range:** on by default, using Full Range and a translucent blue. Select Value Area to shade only the band from VAH to VAL. This uses the profile's own time span and is separate from box-row dimming and from extending lines.
+- **Latest Profile / Previous Profiles:** both offer independent POC and VAH/VAL line visibility, widths, colors and styles, plus label visibility, prefix, origin date, text color and size. POC is enabled by default in red, VAH/VAL starts disabled (blue when enabled), lines are solid, and labels use small white text with origin dates when their levels are enabled. The independent controls have the same style defaults except Latest is 2 px and Previous is 1 px. Latest means the newest profile with calculated levels, so the most recent finished profile can remain Latest until a new session has usable levels. Previously retained profiles use Previous controls.
+- **Extend Lines (Sessions):** 0 (default) is no extension. An enabled level from a completed recurring profile can extend through the end of the chosen successor session. The counting uses observed profile sessions, not calendar days; if the required successor has not arrived, the endpoint follows the latest bar while it is pending. Labels move with the line end. This does not extend the range background or volume rows.
+- **Label Dates and diagnostics:** shared presets or a custom pattern support uppercase and use the selected timezone; the optional statistics table is off by default. The Data Window exposes Most Recent POC, Value Area High/Low, and estimated POC Buy/Sell Volume even when the corresponding line is disabled.
+
+## Example walkthroughs
+
+1. **Compare value areas across sessions.** Keep Daily Session, set Previous Sessions to 2, select Value Area for the background, and enable VAH/VAL in Latest Profile and Previous Profiles. Leave the default 2 px / 1 px widths to show which set of lines is newest.
+2. **Keep completed levels in view.** With recurring sessions and POC or VA levels enabled, set Extend Lines (Sessions) to 2. Inspect how the levels from a completed profile carry through its two subsequent observed sessions, while the original shaded area stays in place.
+3. **Inspect a selected move.** Set Between Times and pick a start and end on a symbol with volume data. Try Boxes and Polylines while leaving rows unchanged to compare renderings of the same range.
+
+## Limits and evidence
+
+- The Buy/Sell split estimates directional volume using available market-bar data. It is not executed bid/ask volume, a footprint/true delta feed or a trading signal.
+- Source requests lower-timeframe OHLCV where supported and may use chart data when it cannot use lower-timeframe coverage. Symbols with no usable volume are not supported. Drawings are limited by Pine object budgets; higher row counts, split rendering and heavier gradients can reduce how many older profiles retain full row drawings. Fixed profiles do not build recurring history.
+- Sources: [indicator settings, configuration and Data Window plots](1CG-Volume-Profile.pine), [library types, accumulation, rendering and level presentation](../../Libraries/Volume-Profile/1CG-Volume-Profile-Library.pine), [integration guide](../../Libraries/Volume-Profile/Volume-Profile-Guide.md). Full Range / Value Area is candidate source behavior; do not use screenshots or claim exact live settings until verified on TradingView.

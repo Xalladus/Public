@@ -151,3 +151,12 @@ if not na(state.active) and na(state.active.originDateText)
 bool hasLevels = not na(poc) and not na(vah) and not na(val)
 plot(hasLevels ? poc : na, "POC", display = display.data_window)
 [/pine]
+
+[b]Update - Range Highlights and Session Levels (2026-12-04 UTC, published)[/b]
+
+[list]
+[*]Added Value Area fill between VAH and VAL as an alternative to the full high-to-low range box. The highlight uses the original profile span.
+[*]Added independent latest/previous POC and VA line and label settings. The library continues to own rendering, profile history, and drawing budgets.
+[*]Completed recurring levels can extend through a configurable number of observed successor sessions, rather than calendar days.
+[*]Volume split remains an estimate, not bid/ask delta.
+[/list]

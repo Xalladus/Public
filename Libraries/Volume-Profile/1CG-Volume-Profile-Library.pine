@@ -10,7 +10,7 @@
 // Fixed and recurring volume-profile engine with intrabar-aware accumulation,
 // Point of Control and Value Area statistics, and retained session history.
 // It renders box, straight-polyline, or curved-polyline profiles with optional
-// fills, range boxes, level lines, labels, and one-session level extensions.
+// fills, range boxes, level lines, labels, and session-counted level extensions.
 // Drawing budgets are resolved automatically while the latest calculated
 // levels remain available to consumer scripts.
 //
@@ -121,6 +121,15 @@ export type ProfileStyle
 // @field   maxBoxBudget              Maximum boxes allowed for this profile engine.
 // @field   maxPolylineBudget         Maximum polylines allowed for this profile engine.
 // @field   style                     Visual styling.
+// @field   rangeHighlightValueArea   Restrict the existing range box vertically to VAL–VAH.
+// @field   emphasizeLatestLevels     Draw the latest eligible profile's levels one step thicker.
+// @field   extendLevelSessions       Additional observed sessions; -1 uses the legacy extension toggle.
+// @field   stylePreviousProfiles     Apply the previous-session overrides in recurring modes.
+// @field   previousStyle            Independent line and label appearance for previous sessions.
+// @field   showPreviousPoc         Show POC lines on previous sessions.
+// @field   showPreviousPocLabel    Label previous POC lines.
+// @field   showPreviousVa          Show VAH and VAL lines on previous sessions.
+// @field   showPreviousVaLabels    Label previous VAH and VAL lines.
 export type ProfileConfig
     RangeMode       rangeMode                = RangeMode.DailySession
     int             rangeStartTime           = na
@@ -146,6 +155,15 @@ export type ProfileConfig
     int             maxBoxBudget             = 500
     int             maxPolylineBudget        = 100
     ProfileStyle    style                    = na
+    bool            rangeHighlightValueArea  = false
+    bool            emphasizeLatestLevels    = false
+    int             extendLevelSessions      = -1
+    bool            stylePreviousProfiles    = false
+    ProfileStyle    previousStyle           = na
+    bool            showPreviousPoc         = true
+    bool            showPreviousPocLabel    = true
+    bool            showPreviousVa          = false
+    bool            showPreviousVaLabels    = true
 
 // @type    Profile             One volume profile: accumulated data, statistics, and drawings.
 // @field   startTime           Open time of the first bar in the profile.
@@ -223,6 +241,7 @@ export type Profile
     polyline        secondaryPolyline  = na
     array<polyline> fillPolylines      = na
     string          originDateText     = na
+    bool            usePreviousStyle   = false
 
 // @type    ProfileState        Persistent engine state owned by the consumer via `var`.
 // @field   active                  Profile currently accepting bars (or last completed non-recurring profile).
@@ -577,12 +596,14 @@ placeBox(box _box, int _leftTime, float _top, int _rightTime, float _bottom, col
 
 renderRangeBox(Profile _profile, ProfileConfig _cfg) =>
     ProfileStyle style = _cfg.style
-    if _cfg.showRangeBox
+    float rangeTop    = (_cfg.rangeHighlightValueArea ? _profile.valueAreaHigh : _profile.highPrice)
+    float rangeBottom = (_cfg.rangeHighlightValueArea ? _profile.valueAreaLow : _profile.lowPrice)
+    if _cfg.showRangeBox and not na(rangeTop) and not na(rangeBottom)
         if na(_profile.rangeBox)
-            _profile.rangeBox := box.new(_profile.startTime, _profile.highPrice, _profile.endTime, _profile.lowPrice,
+            _profile.rangeBox := box.new(_profile.startTime, rangeTop, _profile.endTime, rangeBottom,
                 xloc = xloc.bar_time, bgcolor = style.rangeBackgroundColor, border_width = NO_BORDER_WIDTH)
         else
-            placeBox(_profile.rangeBox, _profile.startTime, _profile.highPrice, _profile.endTime, _profile.lowPrice,
+            placeBox(_profile.rangeBox, _profile.startTime, rangeTop, _profile.endTime, rangeBottom,
                 style.rangeBackgroundColor)
     else
         box.delete(_profile.rangeBox)
@@ -611,7 +632,7 @@ levelLabelText(string _prefix, bool _showDate, string _dateText) =>
 // Creates, repositions, or removes one horizontal level line and returns the
 // surviving id so the caller can store it back on the profile. Lines are
 // placed at the profile end here; extension-dependent endpoints are corrected
-// by refreshLevelExtensions() on the last bar.
+// by refreshProfileLevelPresentation() on the last bar.
 syncLevelLine(line _line, bool _show, int _startTime, int _endTime, float _price,
     color _lineColor, int _lineWidth, string _lineStyle) =>
     line result = _line
@@ -622,6 +643,9 @@ syncLevelLine(line _line, bool _show, int _startTime, int _endTime, float _price
         else
             line.set_xy1(result, _startTime, _price)
             line.set_xy2(result, _endTime, _price)
+            line.set_color(result, _lineColor)
+            line.set_style(result, _lineStyle)
+            line.set_width(result, _lineWidth)
     else
         line.delete(result)
         result := na
@@ -647,11 +671,13 @@ syncLevelLabel(label _label, bool _show, int _xTime, float _price, string _text,
     result
 
 renderPocLevel(Profile _profile, ProfileConfig _cfg) =>
-    ProfileStyle style = _cfg.style
-    bool   canDraw   = _cfg.showPoc and not na(_profile.pocRow)
+    ProfileStyle style = (_profile.usePreviousStyle ? _cfg.previousStyle : _cfg.style)
+    bool   showLine  = (_profile.usePreviousStyle ? _cfg.showPreviousPoc : _cfg.showPoc)
+    bool   canDraw   = showLine and not na(_profile.pocRow)
     string originDay = profileOriginDayText(_profile, _cfg)
     string labelText = levelLabelText(style.pocLabelPrefix, style.showPocDate, originDay)
-    bool   showLabel = canDraw and _cfg.showPocLabel and str.length(labelText) > 0
+    bool   labelsEnabled = (_profile.usePreviousStyle ? _cfg.showPreviousPocLabel : _cfg.showPocLabel)
+    bool   showLabel = canDraw and labelsEnabled and str.length(labelText) > 0
     _profile.pocLine  := syncLevelLine(_profile.pocLine, canDraw, _profile.startTime, _profile.endTime,
         _profile.pocPrice, style.pocColor, style.pocWidth, style.pocStyle)
     _profile.pocLabel := syncLevelLabel(_profile.pocLabel, showLabel, _profile.endTime, _profile.pocPrice,
@@ -659,21 +685,25 @@ renderPocLevel(Profile _profile, ProfileConfig _cfg) =>
     int(na)
 
 renderValueAreaLevels(Profile _profile, ProfileConfig _cfg) =>
-    ProfileStyle style = _cfg.style
-    bool   canDraw      = _cfg.showValueAreaLines and not na(_profile.pocRow)
+    ProfileStyle style = (_profile.usePreviousStyle ? _cfg.previousStyle : _cfg.style)
+    bool   showLine     = (_profile.usePreviousStyle ? _cfg.showPreviousVa : _cfg.showValueAreaLines)
+    bool   canDraw      = showLine and not na(_profile.pocRow)
     string originDay    = profileOriginDayText(_profile, _cfg)
     string vahText      = levelLabelText(style.vahLabelPrefix, style.showValueAreaDate, originDay)
     string valText      = levelLabelText(style.valLabelPrefix, style.showValueAreaDate, originDay)
-    bool   showVahLabel = canDraw and _cfg.showValueAreaLabels and str.length(vahText) > 0
-    bool   showValLabel = canDraw and _cfg.showValueAreaLabels and str.length(valText) > 0
+    bool   labelsEnabled = (_profile.usePreviousStyle ? _cfg.showPreviousVaLabels : _cfg.showValueAreaLabels)
+    bool   showVahLabel = canDraw and labelsEnabled and str.length(vahText) > 0
+    bool   showValLabel = canDraw and labelsEnabled and str.length(valText) > 0
+    color levelColor = style.valueAreaColor
+    color labelColor = style.valueAreaTextColor
     _profile.valueAreaHighLine := syncLevelLine(_profile.valueAreaHighLine, canDraw, _profile.startTime,
-        _profile.endTime, _profile.valueAreaHigh, style.valueAreaColor, style.valueAreaWidth, style.valueAreaStyle)
+        _profile.endTime, _profile.valueAreaHigh, levelColor, style.valueAreaWidth, style.valueAreaStyle)
     _profile.valueAreaLowLine := syncLevelLine(_profile.valueAreaLowLine, canDraw, _profile.startTime,
-        _profile.endTime, _profile.valueAreaLow, style.valueAreaColor, style.valueAreaWidth, style.valueAreaStyle)
+        _profile.endTime, _profile.valueAreaLow, levelColor, style.valueAreaWidth, style.valueAreaStyle)
     _profile.valueAreaHighLabel := syncLevelLabel(_profile.valueAreaHighLabel, showVahLabel, _profile.endTime,
-        _profile.valueAreaHigh, vahText, style.valueAreaTextColor, style.valueAreaTextSize)
+        _profile.valueAreaHigh, vahText, labelColor, style.valueAreaTextSize)
     _profile.valueAreaLowLabel := syncLevelLabel(_profile.valueAreaLowLabel, showValLabel, _profile.endTime,
-        _profile.valueAreaLow, valText, style.valueAreaTextColor, style.valueAreaTextSize)
+        _profile.valueAreaLow, valText, labelColor, style.valueAreaTextSize)
     int(na)
 
 deleteProfileLevels(Profile _profile) =>
@@ -819,13 +849,14 @@ renderProfilePolylines(Profile _profile, ProfileConfig _cfg, int _fillBands) =>
                 array.push(contourSecondaryTimes, secondaryTime)
     deleteProfilePolylines(_profile)
     color primaryColor = (_cfg.splitBuySell ? style.buyColor : style.totalColor)
+    color secondaryColor = style.sellColor
     bool curvedPolylines = _cfg.profileDisplay == ProfileDisplay.CurvedPolylines
     if _fillBands > 0
         renderFillBands(_profile.fillPolylines, contourOriginTimes, contourPrimaryTimes, contourPrices,
             _fillBands, primaryColor, curvedPolylines)
         if _cfg.splitBuySell
             renderFillBands(_profile.fillPolylines, contourPrimaryTimes, contourSecondaryTimes, contourPrices,
-                _fillBands, style.sellColor, curvedPolylines)
+                _fillBands, secondaryColor, curvedPolylines)
     array<chart.point> primaryPoints   = array.new<chart.point>()
     array<chart.point> secondaryPoints = array.new<chart.point>()
     for pointIndex = 0 to array.size(contourPrices) - 1
@@ -839,7 +870,7 @@ renderProfilePolylines(Profile _profile, ProfileConfig _cfg, int _fillBands) =>
         xloc = xloc.bar_time, line_color = primaryColor, line_width = PROFILE_POLYLINE_WIDTH)
     if _cfg.splitBuySell
         _profile.secondaryPolyline := polyline.new(secondaryPoints, curved = curvedPolylines, closed = false,
-            xloc = xloc.bar_time, line_color = style.sellColor, line_width = PROFILE_POLYLINE_WIDTH)
+            xloc = xloc.bar_time, line_color = secondaryColor, line_width = PROFILE_POLYLINE_WIDTH)
 
 renderVolumeProfile(Profile _profile, ProfileConfig _cfg, int _fillBands) =>
     if _cfg.profileDisplay == ProfileDisplay.Boxes
@@ -883,12 +914,9 @@ renderProfile(Profile _profile, ProfileConfig _cfg, int _fillBands) =>
 
 // #region Level Extension Helpers //
 
-// A completed recurring profile extends to its successor's end. While no
-// successor exists yet (the gap between sessions), it follows the current bar
-// so the line stays alive until the next session opens.
-resolveLevelEndTime(Profile _profile, int _successorEndTime, bool _isRecurring) =>
-    bool extendsPastClose = _isRecurring and _profile.isComplete
-    (extendsPastClose ? nz(_successorEndTime, currentBarEndTime()) : _profile.endTime)
+resolveExtensionCount(ProfileConfig _cfg) =>
+    int requested = nz(_cfg.extendLevelSessions, -1)
+    (requested < 0 ? (_cfg.extendLevelsExtraSession ? 1 : 0) : math.min(requested, MAX_HISTORY_COUNT))
 
 placeLevelLine(line _line, int _endTime) =>
     if not na(_line)
@@ -915,22 +943,39 @@ collectDrawnProfiles(ProfileState _state) =>
         array.push(chain, _state.active)
     chain
 
-// Runs on the last bar only, and only when the extend toggle is on: endpoints
-// are static at the profile end otherwise. Historical drawings are not visible
-// until the last bar, and every realtime update is also a last bar, so this
-// keeps successor-dependent endpoints current without touching drawings on
-// historical bars.
-refreshLevelExtensions(ProfileState _state, ProfileConfig _cfg) =>
+setLevelWidth(line _line, int _width) =>
+    if not na(_line)
+        line.set_width(_line, _width)
+
+// All retained profiles are contiguous and ordered by observed session.
+// The active profile becomes the emphasized one only once it has levels.
+refreshProfileLevelPresentation(ProfileState _state, ProfileConfig _cfg, int _extensionCount) =>
     array<Profile> chain = collectDrawnProfiles(_state)
-    int  chainSize   = array.size(chain)
-    bool isRecurring = isRecurringMode(_cfg.rangeMode)
+    int chainSize = array.size(chain)
+    int latestIndex = na
+    if (_cfg.emphasizeLatestLevels or _cfg.stylePreviousProfiles) and chainSize > 0
+        for index = chainSize - 1 to 0
+            Profile candidate = array.get(chain, index)
+            if not na(candidate.pocPrice)
+                latestIndex := index
+                break
     for [chainIndex, profile] in chain
-        int successorEndTime = na
-        if chainIndex < chainSize - 1
-            Profile successor = array.get(chain, chainIndex + 1)
-            successorEndTime := successor.endTime
-        int levelEndTime = resolveLevelEndTime(profile, successorEndTime, isRecurring)
-        placeProfileLevels(profile, levelEndTime)
+        bool usePrevious = _cfg.stylePreviousProfiles and not na(_cfg.previousStyle) and (na(latestIndex) or chainIndex < latestIndex)
+        if usePrevious != profile.usePreviousStyle
+            profile.usePreviousStyle := usePrevious
+            renderProfileLevels(profile, _cfg)
+        if _cfg.emphasizeLatestLevels and not usePrevious
+            int extraWidth = (chainIndex == latestIndex ? 1 : 0)
+            setLevelWidth(profile.pocLine, _cfg.style.pocWidth + extraWidth)
+            setLevelWidth(profile.valueAreaHighLine, _cfg.style.valueAreaWidth + extraWidth)
+            setLevelWidth(profile.valueAreaLowLine, _cfg.style.valueAreaWidth + extraWidth)
+        if _extensionCount > 0 and profile.isComplete
+            int successorIndex = chainIndex + _extensionCount
+            int levelEndTime = currentBarEndTime()
+            if successorIndex < chainSize
+                Profile successor = array.get(chain, successorIndex)
+                levelEndTime := successor.endTime
+            placeProfileLevels(profile, math.max(profile.endTime, levelEndTime))
 
 // #endregion Level Extension Helpers
 
@@ -1103,8 +1148,10 @@ export update(ProfileState _state, ProfileConfig _cfg, bool _useIntrabar, array<
         bool isActiveOpen = not na(_state.active) and not _state.active.isComplete
         if isActiveOpen
             renderProfile(_state.active, _cfg, _state.resolvedFillBands)
-        if _cfg.showVisuals and _cfg.extendLevelsExtraSession
-            refreshLevelExtensions(_state, _cfg)
+        if _cfg.showVisuals and isRecurringMode(_cfg.rangeMode)
+            int extensionCount = resolveExtensionCount(_cfg)
+            if extensionCount > 0 or _cfg.emphasizeLatestLevels or _cfg.stylePreviousProfiles
+                refreshProfileLevelPresentation(_state, _cfg, extensionCount)
     _state
 
 // @function setOriginDateText                    - Inject the origin date text for the active profile's level labels.
@@ -1119,6 +1166,10 @@ export setOriginDateText(ProfileState _state, ProfileConfig _cfg, string _dateTe
         // update() has already drawn a last-bar profile, so its labels need one refresh.
         if barstate.islast
             renderProfileLevels(_state.active, _cfg)
+            if _cfg.emphasizeLatestLevels and not _state.active.usePreviousStyle
+                setLevelWidth(_state.active.pocLine, _cfg.style.pocWidth + 1)
+                setLevelWidth(_state.active.valueAreaHighLine, _cfg.style.valueAreaWidth + 1)
+                setLevelWidth(_state.active.valueAreaLowLine, _cfg.style.valueAreaWidth + 1)
     _state
 
 // #endregion Profile Lifecycle Functions
