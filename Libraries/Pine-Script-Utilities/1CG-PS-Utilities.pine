@@ -1636,13 +1636,17 @@ export getSessionStartTime(SessionInfo _session, int _dayOffsetMs = 0) =>
     int dayReference = shiftCalendarDays(time, dayCount, _session.timezone)
     wallClockTimestamp(dayReference, _session.openHour, _session.openMinute, _session.timezone)
 
-// @function isSessionFirstBar                  - Reports whether the current bar contains the session open.
+// @function isSessionFirstBar                  - Reports whether this is the first observed bar at or after the session open.
 // @param    _session      (SessionInfo)        - Session descriptor.
 // @param    _dayOffsetMs  (int)                - Nominal-day token from barDayBoundaryOffsetMs() or a manual whole-day shift.
-// @returns                (bool)               - True when the session opens inside this bar.
+// @returns                (bool)               - True when the session opens inside this bar or between the previous close and this bar.
 export isSessionFirstBar(SessionInfo _session, int _dayOffsetMs = 0) =>
     int sessionStart = getSessionStartTime(_session, _dayOffsetMs)
-    sessionStart >= time and sessionStart < time_close
+    // A scheduled open can fall in a trading break with no candle at the boundary.
+    // Use the previous close to recognize the first observed bar after that open.
+    // With no previous bar, only a boundary inside the current candle qualifies.
+    int observedStart = nz(time_close[1], time)
+    sessionStart >= observedStart and sessionStart < time_close
 
 // @function isSessionBoundaryInBar             - Reports whether a session open or close falls inside a bar interval.
 // @param    _isStart        (bool)             - True tests the session open, false tests the session close.

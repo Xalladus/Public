@@ -118,3 +118,11 @@ if barstate.islast and str.length(dateText) > 0
 [*]The dropdown titles are descriptions, so use toDatePattern() to obtain the pattern.
 [*]formatDate() accepts an optional DateNames object and an uppercase flag. The host owns input controls and chooses the timestamp and timezone; Utilities imports no consumer libraries.
 [/list]
+
+[b]v3[/b]
+
+[b]Session Boundary Fix[/b]
+
+[list]
+[*]Session tracking now recognizes the first bar after a scheduled opening inside a trading break. Daily sessions can initialize when the feed has no candle at the daily boundary, including on lower intraday timeframes.
+[/list]

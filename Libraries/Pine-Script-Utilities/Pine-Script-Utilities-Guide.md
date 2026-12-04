@@ -168,7 +168,7 @@ The request's history argument becomes a minute-bar budget, approximately `(hist
 
 Primary functions: `runSessionEngine`, `getActiveSession`, `getCompletedSession`.
 
-Run the engine for each enabled session on every chart bar. It inserts new states at index zero, updates the newest state and retains older records for the consumer. A non-daily session can initialize when loaded history begins midway through its interval; its prices then describe only the available observations. Daily sessions do not use that late-start initialization path.
+Run the engine for each enabled session on every chart bar. It inserts new states at index zero, updates the newest state and retains older records for the consumer. A non-daily session can initialize when loaded history begins midway through its interval; its prices then describe only the available observations. Daily sessions do not use that late-start initialization path. `isSessionFirstBar()` also recognizes a scheduled opening between the previous observed close and the current bar, including an opening exactly at the previous close. This lets daily sessions start on the first bar after a feed's trading break while retaining their scheduled opening timestamp. With no previous bar, only an opening inside the current candle qualifies; a partial initial daily range is not manufactured.
 
 The scheduled opening timestamp is the record's identity. Duplicate detection prevents a late-start check from adding another record for the same opening. An active-state accessor returns the record whose scheduled interval covers the supplied time; check its prices for `na` before drawing or calculating with them. The completed accessor counts back from the most recently completed record, with zero meaning that record.
 

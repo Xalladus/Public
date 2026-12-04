@@ -5,18 +5,24 @@ Pine Script v6 utility and session-state library. The library owns enums, valida
 ## Current release
 
 - Script: `1CG-PS-Utilities.pine`.
-- Published release: **2**.
+- Published release: **3**.
 - Publication visibility: **Public, open-source**, previously verified from the [TradingView publication](https://www.tradingview.com/script/5zVjeGfI-Pine-Script-Utility-Library-1CG/).
-- Release confirmation source/date: user confirmed the published version on 2026-11-28.
-- Maintained source: selected Model A, adopted locally on 2026-11-28.
+- Release confirmation: TradingView publication metadata and v3 release notes verified on 2026-12-04.
+- Maintained source: Model A, adopted on 2026-11-28, plus the v3 session-boundary fix.
 
 Confirmed import:
 
 ```pine
-import OneCleverGuy/UtilityLibrary1CG/2 as UTIL
+import OneCleverGuy/UtilityLibrary1CG/3 as UTIL
 ```
 
 Other documentation uses `<version>` and links here. Preserve numeric executable pins and historical test evidence.
+
+Version 3 session-boundary fix: `isSessionFirstBar()` also recognizes
+an opening between the previous observed close and the current bar, including
+an opening exactly at the previous close. This restores daily state when a
+feed has no bar at the daily boundary. Ultra Sessions needs the `/3` import
+and its matching renderer rollover change to adopt this fix.
 
 ## Dependencies
 
@@ -395,7 +401,7 @@ Public API gives exact argument order, types, and defaults. This grouped referen
 | `defaultQuantityStep`, `roundQuantity`, `positionNotional` | No arguments for default; `_quantity`, `_step`: quantity and rounding increment; `_quantity`, `_price`: notional inputs | `float` step, rounded quantity, or notional | Step heuristic: 0.01 crypto, 1 elsewhere. Round down and clamp quantity at zero; invalid step falls back to 1. Notional is quantity Ã— price Ã— pointvalue. |
 | `durationMs`, `timezoneOffsetMs`, `barDurationMs` | `_duration`: named interval; `_timezone`: target timezone; no arguments for bar duration | `int` milliseconds | Millisecond helpers; named/bar durations are nominal. Timezone offset uses date-based midnight construction, not a universal instantaneous DST calculation. |
 | `hhmmFromParts`, `hhmmToParts`, `hhmmToMinutes`, `minutesToHhmm`, `sessionToParts`, `sessionDurationMs` | `_hour`, `_minute`: enum selections; `_hhmm`: clock token; `_minutesOfDay`: minute count; `_session`: session token | Clock `string`, `[int, int]` clock parts, `int` minutes, `[int, int, int, int]` session parts, or `int` duration respectively | Parse/format clock values. Invalid tokens return `na` values; minute-of-day input wraps. Equal valid session endpoints mean 24 hours. |
-| `barDayBoundaryOffsetMs`, `getSessionStartTime`, `isSessionFirstBar`, `isSessionBoundaryInBar` | `_timezone`, `_hour`, `_minute`: clock boundary; `_session`: descriptor; `_dayOffsetMs`: day token; `_isStart`, `_barStartTime`, `_barEndTime`: boundary test | `int` offset/start timestamp or `bool` first-bar/boundary test | Build/test session boundaries in the descriptor timezone. Day offset is a nominal-day token. Boundary-in-bar test is strict; first-bar test includes a boundary at bar open. |
+| `barDayBoundaryOffsetMs`, `getSessionStartTime`, `isSessionFirstBar`, `isSessionBoundaryInBar` | `_timezone`, `_hour`, `_minute`: clock boundary; `_session`: descriptor; `_dayOffsetMs`: day token; `_isStart`, `_barStartTime`, `_barEndTime`: boundary test | `int` offset/start timestamp or `bool` first-bar/boundary test | Build/test session boundaries in the descriptor timezone. Day offset is a nominal-day token. Boundary-in-bar test is strict; first-bar test includes an opening at bar open or inside the observed break since the previous close. |
 | `getObservedLongGap` | `_minimumGapMs`: minimum interruption length | `[bool, int, int, int]`: detected, previous close, current open, duration | Returns detection flag, previous close, current open, and duration. Evaluates on `barstate.isnew`; otherwise timestamps are `na` and duration 0. Nonpositive threshold clamps to 1 ms. |
 | `historyCutoffTime`, `isWithinHistoryWindow` | `_calendarDays`: history length; `_referenceTime`: anchor; `_extraDays`: membership slack | `int` cutoff or `bool` membership | Exchange-calendar cutoff preserving reference hour/minute; cutoff days clamp at 0, membership days plus slack at 1. Membership compares current bar open. |
 | `resolveSessionInfo`, `isInSession`, `isInAnySession` | `_preset` and custom descriptor fields; `_session` or `_sessions`: membership schedules; `_timezone`: membership timezone | `SessionInfo` or na; `bool` for membership wrappers | Resolve a strict engine descriptor, or test native TradingView session membership. Empty membership array returns false; the native wrappers and engine parser have different syntax contracts. |
@@ -632,7 +638,7 @@ The existing API includes drawing setters/deleters and a conditional request wra
 | Standard chart assumptions | Intended for time-based intraday charts. Daily and higher charts do not run the state engine. Nonstandard chart behavior is not certified. Replay-clock detection is a heuristic. |
 | Count records explicitly | Pass `int(na)` as engine days limit to process loaded history. `trimSessionStates` keeps at least one record and removes references only. It neither filters empty records nor deletes drawings. |
 | Ultra Sessions history has separate policies | Regional storage budgets N+1; daily N+2 supports previous-day levels. Object budgets may cap N. Daily identifiers count daily bars; trade-window history remains calendar based. |
-| Partial initial history | Non-daily sessions can initialize mid-session from available bars. Daily sessions do not use that late-start path. Loaded data cannot reconstruct absent prices. |
+| Partial initial history | Non-daily sessions can initialize mid-session from available bars. Daily sessions do not use that late-start path. A daily opening observed between the previous close and the current bar initializes normally; with no previous bar, the opening must be inside the current candle. Loaded data cannot reconstruct absent prices. |
 | Timestamp coordinates | Host creates time-based objects with `xloc.bar_time`. Do not apply the bar-index 500-future-bar limit to timestamps. Setters do not change coordinate mode. |
 | Setter omissions | `na` means leave a property unchanged. Use native setters if the desired operation is clearing a value to `na`. Arrow line styles are not box-border styles. |
 | Cleanup side effects | `clearDrawings` deletes objects and empties supplied arrays. `trimPool` pops oldest entries from newest-first pools. `toChartPoints` uses the shorter input length. |
@@ -654,7 +660,7 @@ See [the guide](Pine-Script-Utilities-Guide.md) for lifecycle reasoning and [pub
 
 | Check | Status | Evidence / limit |
 |---|---|---|
-| Publication | Unconfirmed | See [Current release](#current-release); previous examples do not confirm the current publication. |
+| Publication | v3 verified | See [Current release](#current-release). Publication does not verify consumer adoption. |
 | Instructions review | Reviewed 2026-10-13 | Compared local docs with Trading-View-Scripts; this change updates AGENTS.md only. |
 | Compilation and runtime | Pending | No scoped compile, historical, or live-chart result is recorded here. Documentation review does not certify Pine behavior. |
 
@@ -671,3 +677,9 @@ live behavior distinct. Add dated results without rewriting earlier evidence.
 - User will update TradingView manually. Current published version is not advanced by this adoption.
 - [Selection, normalization, compilation, and publication evidence](prep/Tests/Model-A-Adoption-2026-11-28/RESULTS.md).
 - [Original Model A date tester](prep/Tests/Model-A-Adoption-2026-11-28/date-format-a.pine) is local-only and retains its original test-library import pin.
+
+### Daily boundary gap fix - 2026-12-01
+
+- Local library source and the Ultra Sessions inline integration compiled in TradingView without errors or warnings.
+- The inline consumer restored PDH/PDL drawings on the connected OANDA:NAS100USD feed at 1m, 5m, 15m and 60m; 120m also retained drawings. History off retained one pair.
+- [Validation results and limits](../../../Trading-View-Scripts/Indicators/Ultra-Sessions/prep/Tests/daily-gap-results.md) distinguish drawing restoration from a separate holiday-gap range discrepancy. The corrected library is published as v3. The December 1 integration used inlined code, not a `/3` import; it did not verify a published Ultra Sessions update.
